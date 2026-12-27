@@ -363,7 +363,15 @@ function Actions({ trip }: { trip: TripDetail }) {
         >
           Export with receipts
         </button>
-        <a className="button" href={api.calendarUrl(trip.id)}>
+        <a
+          className="button"
+          href={api.calendarUrl(trip.id)}
+          // The browser would ask whether to leave the page and stop the uploads.
+          aria-disabled={uploading}
+          onClick={(event) => {
+            if (uploading) event.preventDefault();
+          }}
+        >
           Add to calendar
         </a>
         <button

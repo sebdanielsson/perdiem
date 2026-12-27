@@ -26,8 +26,9 @@ export default defineConfig(({ mode }) => ({
     },
     observability: {
       enabled: true,
-      // Invocation logs contain request URLs, and a calendar feed's URL is its password.
+      // Invocation logs and traces contain request URLs, and a calendar feed's URL is its password.
       logs: { invocationLogs: false },
+      traces: { enabled: false },
     },
   },
 }));

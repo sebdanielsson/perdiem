@@ -41,6 +41,11 @@ export async function exportTrip(trip: TripDetail): Promise<void> {
     // The byte order mark makes Excel read the file as UTF-8.
     "expenses.csv": encoder.encode(`\uFEFF${[HEADINGS, ...rows].map(csvRow).join("\r\n")}\r\n`),
   };
+  // Few visits export anything, so the zip code loads only when it is needed. It comes before the
+  // receipts, because a page from before a new deployment can no longer load it.
+  const { zip } = await import("fflate").catch((error: unknown) => {
+    throw new Error("Could not start the export. Reload the page and try again.", { cause: error });
+  });
   // A few at a time: a phone could run out of memory or connections with all at once.
   for (let start = 0; start < trip.receipts.length; start += 4) {
     await Promise.all(
@@ -53,8 +58,6 @@ export async function exportTrip(trip: TripDetail): Promise<void> {
       }),
     );
   }
-  // Few visits export anything, so the zip code loads only when it is needed.
-  const { zip } = await import("fflate");
   const data = await new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) => {
     // Level 0 for every file: to compress a large one, fflate starts a worker from a blob: address,
     // which the Content-Security-Policy blocks.
