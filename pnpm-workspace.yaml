@@ -1,0 +1,14 @@
+# Three days, as in the other repos, so a bad release has time to be pulled.
+minimumReleaseAge: 4320
+
+allowBuilds:
+  esbuild: true
+  sharp: true
+  workerd: true
+
+verifyDepsBeforeRun: false
+
+# Redact pins this peer for its Vinext integration, which perdiem does not use.
+peerDependencyRules:
+  allowedVersions:
+    "@tanstack/redact>@cloudflare/vite-plugin": "2"
