@@ -174,6 +174,21 @@ describe("receipts", () => {
     expect((await detail(user, id)).receipts).toEqual([]);
   });
 
+  it("are refused when their size is unknown", async () => {
+    const user = await signIn("streamer");
+    const id = await user.create("/api/trips", trip);
+    // Not the stream of a Blob: workerd knows the length of that one.
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(PNG);
+        controller.close();
+      },
+    });
+    const response = await user.send("POST", `/api/trips/${id}/receipts?filename=a.png`, body);
+    expect(response.status).toBe(411);
+    expect((await detail(user, id)).receipts).toEqual([]);
+  });
+
   it("are refused when they are too big", async () => {
     const user = await signIn("hoarder");
     const id = await user.create("/api/trips", trip);

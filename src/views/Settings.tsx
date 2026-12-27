@@ -80,17 +80,18 @@ function ReportLimit() {
 
 function CalendarFeed({ feed, reload }: { feed: FeedStatus; reload: () => Promise<void> }) {
   const [mode, setMode] = useState(feed.mode);
+  // Changes with each action, so that it is right even if loading the status fails afterwards.
+  const [enabled, setEnabled] = useState(feed.enabled);
   const [url, setUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const { busy, error, run } = useAction();
 
-  // A new link means that the feed is on, even if loading its status failed afterwards.
-  const enabled = feed.enabled || url !== null;
   // The link is shown once, so take the user to it. Turning the feed off removes the button used.
   const panel = useFocusOnChange<HTMLElement>(enabled && url);
   const createLink = () =>
     run(async () => {
       setUrl((await api.resetFeed(mode)).url);
+      setEnabled(true);
       setCopied(false);
       await reload();
     });
@@ -174,6 +175,7 @@ function CalendarFeed({ feed, reload }: { feed: FeedStatus; reload: () => Promis
                 run(async () => {
                   await api.disableFeed();
                   setUrl(null);
+                  setEnabled(false);
                   await reload();
                 });
               }}
