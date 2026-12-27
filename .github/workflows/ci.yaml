@@ -26,7 +26,7 @@ jobs:
 
       # Installs the versions pinned in mise.toml, the same ones used locally.
       - name: Setup tools
-        uses: jdx/mise-action@v5.7.0
+        uses: jdx/mise-action@v5.7.1
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
