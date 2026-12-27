@@ -151,6 +151,7 @@ function CalendarFeed({ feed, reload, replace }: CalendarFeedProps) {
             <button
               type="button"
               className="button"
+              aria-disabled={busy}
               onClick={() =>
                 run(async () => navigator.clipboard.writeText(url).then(() => setCopied(true)))
               }

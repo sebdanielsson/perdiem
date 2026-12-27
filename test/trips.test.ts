@@ -283,3 +283,13 @@ it("keeps the reporting deadline when the user signs in again", async () => {
     (await user.json("PUT", "/api/settings", { reportDays: 0, reportFrom: "end" })).status,
   ).toBe(400);
 });
+
+it.each([
+  ["not json", "The body is not JSON"],
+  ["[]", "Invalid input: expected object, received array"],
+])("refuses the body %j with a clear message", async (body, error) => {
+  const user = await signIn("malformed");
+  const response = await user.send("POST", "/api/trips", body);
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({ error });
+});

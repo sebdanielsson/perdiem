@@ -241,7 +241,7 @@ function Expenses({ trip, reload }: SectionProps) {
                 </button>
                 <button
                   type="button"
-                  className="text-danger min-h-11 cursor-pointer"
+                  className="text-danger min-h-11 cursor-pointer aria-disabled:cursor-default aria-disabled:opacity-60"
                   aria-label={`Delete ${nameOf(expense)}`}
                   aria-disabled={busy}
                   onClick={() => {
@@ -295,7 +295,7 @@ function ReceiptList({
             </a>
             <button
               type="button"
-              className="size-11 shrink-0 cursor-pointer"
+              className="size-11 shrink-0 cursor-pointer aria-disabled:cursor-default aria-disabled:opacity-60"
               aria-label={`Delete ${receipt.filename}`}
               aria-disabled={busy}
               onClick={() => {
