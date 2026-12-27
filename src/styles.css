@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --color-page: light-dark(#f3f5f2, #121714);
+  --color-card: light-dark(#ffffff, #1b221e);
+  --color-ink: light-dark(#17211c, #e8eeea);
+  --color-muted: light-dark(#5a6860, #9aa9a1);
+  /* At least 3:1 against the card, so that a field can be found (WCAG 1.4.11). */
+  --color-field: light-dark(#828e87, #6c7b72);
+  --color-line: light-dark(#d5dcd7, #323c36);
+  --color-accent: light-dark(#1f5c4d, #7fcab3);
+  --color-on-accent: light-dark(#ffffff, #10211b);
+  --color-tint: light-dark(#e3eee9, #22352e);
+  --color-danger: light-dark(#a8321f, #f09a88);
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+  body {
+    @apply bg-page text-ink min-h-dvh font-sans antialiased;
+  }
+  :focus-visible {
+    @apply outline-accent outline-2 outline-offset-2;
+  }
+}
+
+@layer components {
+  /* 16px text: iOS zooms in on fields with anything smaller. */
+  .field {
+    @apply border-field bg-card mt-1 block min-h-11 w-full min-w-0 rounded-md border px-3 py-2 text-base;
+  }
+  .button {
+    @apply border-line bg-card inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border px-4 text-sm font-medium disabled:cursor-default disabled:opacity-60 aria-disabled:cursor-default aria-disabled:opacity-60;
+  }
+  .button-primary {
+    @apply border-accent bg-accent text-on-accent;
+  }
+  .button-danger {
+    @apply text-danger;
+  }
+}
