@@ -46,7 +46,9 @@ export async function exportTrip(trip: TripDetail): Promise<void> {
     import("fflate"),
     ...trip.receipts.map(async (receipt) => {
       files[`receipts/${names.get(receipt.id)}`] = new Uint8Array(
-        await api.receipt(trip.id, receipt.id),
+        await api.receipt(trip.id, receipt.id).catch((error: unknown) => {
+          throw new Error(`Could not download ${receipt.filename}`, { cause: error });
+        }),
       );
     }),
   ]);

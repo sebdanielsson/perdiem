@@ -39,10 +39,10 @@ function ReportLimit() {
   const [days, setDays] = useState(String(profile.reportDays ?? ""));
   const [from, setFrom] = useState(profile.reportFrom);
   const { busy, error, run } = useAction();
-  const saved = days === String(profile.reportDays ?? "") && from === profile.reportFrom;
+  const reportDays = days ? Number(days) : null;
+  const saved = reportDays === profile.reportDays && from === profile.reportFrom;
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    const reportDays = days ? Number(days) : null;
     run(async () => api.updateSettings({ reportDays, reportFrom: from }).then(reload));
   };
   return (
@@ -82,8 +82,8 @@ function CalendarFeed({ feed, reload }: { feed: FeedStatus; reload: () => Promis
   const [copied, setCopied] = useState(false);
   const { busy, error, run } = useAction();
 
-  // The link is shown once, so take the user to it.
-  const panel = useFocusOnChange<HTMLElement>(url);
+  // The link is shown once, so take the user to it. Turning the feed off removes the button used.
+  const panel = useFocusOnChange<HTMLElement>(feed.enabled && url);
   const createLink = () =>
     run(async () => {
       setUrl((await api.resetFeed(mode)).url);

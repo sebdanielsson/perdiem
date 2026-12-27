@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { api, ApiError, session } from "./api.ts";
 import { ErrorText, Link } from "./components.tsx";
 import { useFocusOnChange, useLoad, usePath, useTitle } from "./hooks.ts";
@@ -49,15 +49,23 @@ export function App() {
 
 function UploadStatus() {
   const { active, failures } = useUploads();
+  const status = useRef<HTMLDivElement>(null);
   return (
-    <div className="bg-page sticky top-0 z-10">
+    <div ref={status} tabIndex={-1} className="bg-page sticky top-0 z-10 outline-none">
       <output className="text-muted block text-sm">{active > 0 && "Uploading receipts…"}</output>
       {failures.length > 0 && (
         <div className="border-danger mb-4 flex items-center gap-3 rounded-lg border p-3">
           <div className="min-w-0 grow break-words">
             <ErrorText>{`These receipts were not saved. ${failures.join(". ")}`}</ErrorText>
           </div>
-          <button type="button" className="button shrink-0" onClick={dismissFailures}>
+          <button
+            type="button"
+            className="button shrink-0"
+            onClick={() => {
+              dismissFailures();
+              status.current?.focus({ preventScroll: true });
+            }}
+          >
             Dismiss
           </button>
         </div>

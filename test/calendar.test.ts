@@ -65,6 +65,18 @@ describe("calendar files", () => {
   });
 });
 
+it("lets the owner download one trip", async () => {
+  const user = await signIn("downloader");
+  const id = await user.create("/api/trips", trip);
+  await user.create("/api/trips", { ...trip, title: "Another trip" });
+  const response = await user.get(`/api/trips/${id}/calendar.ics`);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Content-Type")).toBe("text/calendar; charset=utf-8");
+  expect(response.headers.get("Content-Disposition")).toMatch(/^attachment/);
+  const lines = unfold(await response.text());
+  expect(lines.filter((line) => line.startsWith("SUMMARY"))).toEqual(["SUMMARY:Conference"]);
+});
+
 describe("the calendar feed", () => {
   it("is off until turned on, and works without a session", async () => {
     const user = await signIn("subscriber");

@@ -146,7 +146,10 @@ function Reporting({ trip, reload }: SectionProps) {
 const nameOf = (expense: Expense) => expense.description || CATEGORY_LABELS[expense.category];
 
 function Expenses({ trip, reload }: SectionProps) {
-  const [open, setOpen] = useState<"new" | Expense | null>(null);
+  const [selected, setOpen] = useState<"new" | Expense | null>(null);
+  // An expense can be deleted while its form is open, here or in another tab.
+  const open =
+    selected === "new" || trip.expenses.some(({ id }) => id === selected?.id) ? selected : null;
   const section = useRef<HTMLElement>(null);
   const { busy, error, run } = useAction();
   const lastCurrency = trip.expenses.at(-1)?.currency ?? "SEK";
