@@ -73,6 +73,7 @@ const MIGRATIONS = [
     created_at INTEGER NOT NULL
   );
   CREATE INDEX receipts_by_trip ON receipts (trip_id);
+  CREATE INDEX receipts_by_expense ON receipts (expense_id);
   -- Files whose receipt is gone, until they are deleted from the bucket.
   CREATE TABLE doomed_files (key TEXT PRIMARY KEY);
   `,

@@ -1,6 +1,16 @@
+import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { safeReturnTo } from "../worker/auth.ts";
-import { cookieOf, mockProvider, ORIGIN, request, signIn, startLogin, trip } from "./helpers.ts";
+import {
+  cookieOf,
+  mockProvider,
+  ORIGIN,
+  request,
+  signIn,
+  startLogin,
+  store,
+  trip,
+} from "./helpers.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -114,6 +124,18 @@ describe("sessions", () => {
     const user = await signIn("leaver");
     expect((await user.json("POST", "/auth/logout")).status).toBe(200);
     expect((await user.get("/api/me")).status).toBe(401);
+  });
+
+  it("expire", async () => {
+    const user = await signIn("sleeper");
+    await runInDurableObject(store("sleeper"), (_, state) => {
+      state.storage.sql.exec("UPDATE sessions SET expires_at = ?", Date.now() - 1);
+    });
+    expect((await user.get("/api/me")).status).toBe(401);
+    expect(await runDurableObjectAlarm(store("sleeper"))).toBe(true);
+    await runInDurableObject(store("sleeper"), (_, state) => {
+      expect(state.storage.sql.exec("SELECT * FROM sessions").toArray()).toEqual([]);
+    });
   });
 
   it("do not let other sites make changes", async () => {

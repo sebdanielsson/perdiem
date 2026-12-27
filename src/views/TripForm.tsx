@@ -1,5 +1,5 @@
 import { useState, type SubmitEvent } from "react";
-import type { TripInput } from "../../shared/model.ts";
+import { FIRST_DATE, LAST_DATE, type TripInput } from "../../shared/model.ts";
 import { ErrorText, Field, Select } from "../components.tsx";
 import { useAction } from "../hooks.ts";
 import { today } from "../labels.ts";
@@ -72,6 +72,8 @@ export function TripForm({
             className="field"
             type="date"
             required
+            min={FIRST_DATE}
+            max={LAST_DATE}
             value={trip.startDate}
             onChange={(event) => {
               const startDate = event.target.value;
@@ -88,6 +90,7 @@ export function TripForm({
             type="date"
             required
             min={trip.startDate}
+            max={LAST_DATE}
             value={trip.endDate}
             onChange={(event) => set({ endDate: event.target.value })}
           />

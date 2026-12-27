@@ -4,5 +4,5 @@ export default defineConfig({
   experimentalTailwindcss: {},
   experimentalSortPackageJson: true,
   printWidth: 100,
-  ignorePatterns: [".claude/**"],
+  ignorePatterns: [".claude/**", "CHANGELOG.md"],
 });

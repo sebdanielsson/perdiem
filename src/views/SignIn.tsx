@@ -17,7 +17,7 @@ export function SignIn() {
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-4 px-6">
       <h1 className="text-3xl font-semibold tracking-tight">perdiem</h1>
       <p className="text-muted">Work trips, expenses and receipts in one place.</p>
-      <ErrorText>{problem ?? error}</ErrorText>
+      <ErrorText>{error ?? problem}</ErrorText>
       <a href={`/auth/login?returnTo=${returnTo}`} className="button button-primary">
         Sign in
       </a>

@@ -35,6 +35,10 @@ export const RECEIPT_TYPES = [
 export type ReceiptType = (typeof RECEIPT_TYPES)[number];
 
 export const MAX_RECEIPT_BYTES = 15 * 1024 * 1024;
+// The calendar format has four digits for the year, and a year such as 0026 is a typing mistake.
+export const FIRST_DATE = "2000-01-01";
+export const LAST_DATE = "2099-12-31";
+
 export const MAX_USER_BYTES = 1024 * 1024 * 1024;
 
 export interface TripInput {

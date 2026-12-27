@@ -159,13 +159,14 @@ function CalendarFeed({ feed, reload }: { feed: FeedStatus; reload: () => Promis
               type="button"
               className="button button-danger"
               disabled={busy}
-              onClick={() =>
+              onClick={() => {
+                if (!window.confirm("Turn off? The current link stops working for good.")) return;
                 run(async () => {
                   await api.disableFeed();
                   setUrl(null);
                   await reload();
-                })
-              }
+                });
+              }}
             >
               Turn off
             </button>

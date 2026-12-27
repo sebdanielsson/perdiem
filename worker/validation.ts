@@ -1,11 +1,18 @@
 import { CURRENCY_CODES } from "../shared/currencies.ts";
 import { z } from "zod";
-import { CATEGORIES, FEED_MODES, PAYERS, REPORT_FROM, STATUSES } from "../shared/model.ts";
+import {
+  CATEGORIES,
+  FEED_MODES,
+  FIRST_DATE,
+  LAST_DATE,
+  PAYERS,
+  REPORT_FROM,
+  STATUSES,
+} from "../shared/model.ts";
 
-// The calendar format has four digits for the year, and a year such as 0026 is a typing mistake.
 const date = z.iso
   .date()
-  .refine((day) => day >= "2000-01-01" && day <= "2099-12-31", "Use a year from 2000 to 2099");
+  .refine((day) => day >= FIRST_DATE && day <= LAST_DATE, "Use a year from 2000 to 2099");
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const text = (max: number) => z.string().trim().max(max);
 
@@ -42,7 +49,10 @@ export const tripInput = z
     { path: ["endDate"], error: "The trip must end after it starts" },
   );
 
-const amount = z.int().min(0).max(1e12);
+const amount = z
+  .int()
+  .min(0)
+  .refine((value) => value <= 1e12, "The amount is too large");
 
 export const expenseInput = z
   .object({

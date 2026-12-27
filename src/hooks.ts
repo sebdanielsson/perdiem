@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from "react";
 
 const subscribe = (listener: () => void) => {
   window.addEventListener("popstate", listener);
@@ -20,6 +27,17 @@ export function useTitle(title: string | undefined): void {
   useEffect(() => {
     document.title = title ? `${title} · perdiem` : "perdiem";
   }, [title]);
+}
+
+/** Focuses an element when `view` changes, because the control that was used is gone. */
+export function useFocusOnChange<T extends HTMLElement>(view: unknown): RefObject<T | null> {
+  const element = useRef<T>(null);
+  const shown = useRef(view);
+  useEffect(() => {
+    if (shown.current !== view) element.current?.focus({ preventScroll: true });
+    shown.current = view;
+  }, [view]);
+  return element;
 }
 
 const toError = (thrown: unknown) => (thrown instanceof Error ? thrown : new Error(String(thrown)));

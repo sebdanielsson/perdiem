@@ -2,7 +2,7 @@ import { env, exports } from "cloudflare:workers";
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
 import { MAX_USER_BYTES, type TripDetail, type TripSummary } from "../shared/model.ts";
-import { expense, PNG, receiptFiles, signIn, trip, type Client } from "./helpers.ts";
+import { expense, PNG, receiptFiles, signIn, store, trip, type Client } from "./helpers.ts";
 
 const detail = async (user: Client, id: string) =>
   (await user.get(`/api/trips/${id}`)).json<TripDetail>();
@@ -123,9 +123,6 @@ describe("expenses", () => {
   });
 });
 
-const store = (subject: string) =>
-  exports.UserStore.get(exports.UserStore.idFromName(`https://id.example.com ${subject}`));
-
 async function upload(user: Client, tripId: string, query = "?filename=r.png", file = PNG) {
   const response = await user.send("POST", `/api/trips/${tripId}/receipts${query}`, file);
   expect(response.status).toBe(201);
@@ -164,6 +161,17 @@ describe("receipts", () => {
     const html = new TextEncoder().encode("<script>alert(1)</script>");
     const response = await user.send("POST", `/api/trips/${id}/receipts?filename=a.png`, html);
     expect(response.status).toBe(415);
+  });
+
+  it("are refused for a trip or an expense that they do not belong to", async () => {
+    const user = await signIn("mixer");
+    const id = await user.create("/api/trips", trip);
+    const other = await user.create("/api/trips", trip);
+    const expenseId = await user.create(`/api/trips/${other}/expenses`, expense);
+    const path = `/api/trips/${id}/receipts?filename=a.png`;
+    expect((await user.send("POST", `${path}&expense=${expenseId}`, PNG)).status).toBe(404);
+    expect((await (await signIn("stranger")).send("POST", path, PNG)).status).toBe(404);
+    expect((await detail(user, id)).receipts).toEqual([]);
   });
 
   it("are refused when they are too big", async () => {

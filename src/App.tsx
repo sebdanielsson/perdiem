@@ -1,8 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { api, ApiError, session } from "./api.ts";
 import { ErrorText, Link } from "./components.tsx";
-import { useLoad, usePath, useTitle } from "./hooks.ts";
+import { useFocusOnChange, useLoad, usePath, useTitle } from "./hooks.ts";
 import { ProfileContext } from "./profile.ts";
+import { dismissFailures, useUploads } from "./uploads.ts";
 import { Settings } from "./views/Settings.tsx";
 import { SignIn } from "./views/SignIn.tsx";
 import { NewTrip, Trip } from "./views/Trip.tsx";
@@ -26,6 +27,7 @@ export function App() {
           {profile?.name ?? "Settings"}
         </Link>
       </header>
+      <UploadStatus />
       <ErrorText>{error?.message}</ErrorText>
       {profile && (
         <ProfileContext value={{ profile, reload }}>
@@ -36,15 +38,28 @@ export function App() {
   );
 }
 
+function UploadStatus() {
+  const { active, failures } = useUploads();
+  return (
+    <div className="bg-page sticky top-0 z-10">
+      <output className="text-muted block text-sm">{active > 0 && "Uploading receipts…"}</output>
+      {failures.length > 0 && (
+        <div className="border-danger mb-4 flex items-center gap-3 rounded-lg border p-3">
+          <div className="min-w-0 grow break-words">
+            <ErrorText>{`These receipts were not saved. ${failures.join(". ")}`}</ErrorText>
+          </div>
+          <button type="button" className="button shrink-0" onClick={dismissFailures}>
+            Dismiss
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Main() {
   const path = usePath();
-  const main = useRef<HTMLElement>(null);
-  const shown = useRef(path);
-  // The link that was followed is gone, so move focus to the new page.
-  useEffect(() => {
-    if (shown.current !== path) main.current?.focus();
-    shown.current = path;
-  }, [path]);
+  const main = useFocusOnChange<HTMLElement>(path);
   return (
     <main ref={main} tabIndex={-1} className="outline-none">
       <Page path={path} />

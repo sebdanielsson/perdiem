@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   formatAmount,
   STATUSES,
@@ -11,8 +11,9 @@ import {
 import { api } from "../api.ts";
 import { DeadlineText, ErrorText, Link } from "../components.tsx";
 import { exportTrip } from "../export.ts";
-import { navigate, useAction, useLoad, useTitle } from "../hooks.ts";
+import { navigate, useAction, useFocusOnChange, useLoad, useTitle } from "../hooks.ts";
 import { CATEGORY_LABELS, formatDates, PAYER_LABELS, sumByCurrency, today } from "../labels.ts";
+import { uploadReceipts, useUploads } from "../uploads.ts";
 import { ExpenseForm } from "./ExpenseForm.tsx";
 import { emptyTrip, TripForm } from "./TripForm.tsx";
 
@@ -34,10 +35,17 @@ export function Trip({ id }: { id: string }) {
   const { data: trip, error, reload } = useLoad(useCallback(async () => api.trip(id), [id]));
   const [editing, setEditing] = useState(false);
   useTitle(trip?.title);
+  const view = useFocusOnChange<HTMLDivElement>(editing);
+  const { finished } = useUploads();
+  const seen = useRef(finished);
+  useEffect(() => {
+    if (seen.current !== finished) void reload();
+    seen.current = finished;
+  }, [finished, reload]);
   if (!trip) return <ErrorText>{error?.message}</ErrorText>;
   if (editing) {
     return (
-      <>
+      <div ref={view} tabIndex={-1} className="outline-none">
         <h1 className="mb-6 text-2xl font-semibold tracking-tight">Edit trip</h1>
         <TripForm
           initial={trip}
@@ -48,11 +56,11 @@ export function Trip({ id }: { id: string }) {
           }}
           onCancel={() => setEditing(false)}
         />
-      </>
+      </div>
     );
   }
   return (
-    <div className="space-y-8">
+    <div ref={view} tabIndex={-1} className="space-y-8 outline-none">
       <ErrorText>{error?.message}</ErrorText>
       <Overview trip={trip} onEdit={() => setEditing(true)} />
       <Reporting trip={trip} reload={reload} />
@@ -136,43 +144,29 @@ function Reporting({ trip, reload }: SectionProps) {
   );
 }
 
-/** Tries every file, and returns what went wrong for each one that failed. */
-async function uploadAll(trip: string, files: File[], expense: string | null): Promise<string[]> {
-  const failures: string[] = [];
-  for (const file of files) {
-    await api.uploadReceipt(trip, file, expense).catch((problem: unknown) => {
-      failures.push(`${file.name}: ${problem instanceof Error ? problem.message : "failed"}`);
-    });
-  }
-  return failures;
-}
-
 function Expenses({ trip, reload }: SectionProps) {
   const [open, setOpen] = useState<"new" | Expense | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const section = useRef<HTMLElement>(null);
   const { busy, error, run } = useAction();
   const lastCurrency = trip.expenses.at(-1)?.currency ?? "SEK";
   const now = today();
   const duringTrip = now >= trip.startDate && now <= trip.endDate;
 
+  const close = () => {
+    setOpen(null);
+    // The form had focus.
+    section.current?.focus({ preventScroll: true });
+  };
+
   const save = async (id: string | null, input: ExpenseInput, files: File[]) => {
     let expenseId = id;
     if (expenseId) await api.updateExpense(trip.id, expenseId, input);
     else expenseId = (await api.createExpense(trip.id, input)).id;
-    // The expense is saved by now, so close the form even if a receipt fails: saving
-    // again would add the expense twice.
-    setOpen(null);
-    // The uploads can take a while, so show the expense first.
-    if (files.length > 0) await reload();
-    setUploading(files.length > 0);
-    const failures = await uploadAll(trip.id, files, expenseId);
-    setUploading(false);
+    // The expense is saved by now. Uploads take longer and can fail, so they go on by themselves:
+    // saving again would add the expense twice.
+    close();
+    void uploadReceipts(trip.id, files, expenseId);
     await reload();
-    run(async () => {
-      if (failures.length > 0) {
-        throw new Error(`Saved, but without these receipts. ${failures.join(". ")}`);
-      }
-    });
   };
 
   const form = (expense: Expense | null) => (
@@ -180,12 +174,12 @@ function Expenses({ trip, reload }: SectionProps) {
       initial={expense}
       defaults={{ date: duringTrip ? now : trip.startDate, currency: lastCurrency }}
       onSave={async (input, files) => save(expense?.id ?? null, input, files)}
-      onCancel={() => setOpen(null)}
+      onCancel={close}
     />
   );
 
   return (
-    <section>
+    <section ref={section} tabIndex={-1} className="outline-none">
       <div className="mb-3 flex items-end justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">Expenses</h2>
@@ -199,7 +193,6 @@ function Expenses({ trip, reload }: SectionProps) {
           </button>
         )}
       </div>
-      <output className="text-muted block text-sm">{uploading && "Uploading receipts…"}</output>
       <ErrorText>{error}</ErrorText>
       {open === "new" && form(null)}
       <ul className="divide-line divide-y">
@@ -297,7 +290,6 @@ function ReceiptList({ trip, receipts, reload }: SectionProps & { receipts: Rece
 }
 
 function LooseReceipts({ trip, reload }: SectionProps) {
-  const { busy, error, run } = useAction();
   const loose = trip.receipts.filter((receipt) => receipt.expenseId === null);
   return (
     <section>
@@ -305,27 +297,19 @@ function LooseReceipts({ trip, reload }: SectionProps) {
       <p className="text-muted text-sm">For files that do not belong to one expense.</p>
       <ReceiptList trip={trip} receipts={loose} reload={reload} />
       <label className="button has-focus-visible:outline-accent mt-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2">
-        {busy ? "Uploading…" : "Add files"}
+        Add files
         <input
           type="file"
           multiple
           className="sr-only"
           accept="image/*,application/pdf"
-          disabled={busy}
           onChange={(event) => {
             const files = [...(event.target.files ?? [])];
             event.target.value = "";
-            run(async () => {
-              const failures = await uploadAll(trip.id, files, null);
-              await reload();
-              if (failures.length > 0) {
-                throw new Error(`These files were not added. ${failures.join(". ")}`);
-              }
-            });
+            void uploadReceipts(trip.id, files, null);
           }}
         />
       </label>
-      <ErrorText>{error}</ErrorText>
     </section>
   );
 }

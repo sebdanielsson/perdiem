@@ -1,7 +1,9 @@
-import { useState, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { CURRENCY_CODES } from "../../shared/currencies.ts";
 import {
   decimalAmount,
+  FIRST_DATE,
+  LAST_DATE,
   parseAmount,
   type Category,
   type Expense,
@@ -45,6 +47,10 @@ export function ExpenseForm({
   const [files, setFiles] = useState<File[]>([]);
   const { busy, error, run } = useAction();
 
+  const form = useRef<HTMLFormElement>(null);
+  // The button that opened the form is gone.
+  useEffect(() => form.current?.focus({ preventScroll: true }), []);
+
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     run(async () => {
@@ -61,7 +67,12 @@ export function ExpenseForm({
   };
 
   return (
-    <form onSubmit={submit} className="border-line bg-card space-y-4 rounded-lg border p-4">
+    <form
+      ref={form}
+      tabIndex={-1}
+      onSubmit={submit}
+      className="border-line bg-card space-y-4 rounded-lg border p-4 outline-none"
+    >
       <div className="grid grid-cols-2 gap-4">
         <Field label="Amount">
           <input
@@ -90,6 +101,8 @@ export function ExpenseForm({
             className="field"
             type="date"
             required
+            min={FIRST_DATE}
+            max={LAST_DATE}
             value={date}
             onChange={(event) => setDate(event.target.value)}
           />

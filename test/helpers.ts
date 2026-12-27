@@ -30,6 +30,10 @@ export const expense: ExpenseInput = {
 
 export const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 
+/** The storage of a user who signed in with `signIn`. */
+export const store = (subject: string) =>
+  exports.UserStore.get(exports.UserStore.idFromName(`${ISSUER} ${subject}`));
+
 export async function request(path: string, init?: RequestInit): Promise<Response> {
   return exports.default.fetch(new Request(ORIGIN + path, { redirect: "manual", ...init }));
 }
