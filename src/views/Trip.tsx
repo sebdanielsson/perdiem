@@ -124,7 +124,7 @@ function Reporting({ trip, reload }: SectionProps) {
         {STATUSES.map((status) => (
           <label
             key={status}
-            className="has-checked:bg-accent has-checked:text-on-accent has-focus-visible:outline-accent flex min-h-11 cursor-pointer items-center justify-center text-sm font-medium has-focus-visible:outline-2 has-focus-visible:-outline-offset-4"
+            className="has-checked:bg-accent has-checked:text-on-accent flex min-h-11 cursor-pointer items-center justify-center text-sm font-medium has-focus-visible:outline-2 has-focus-visible:-outline-offset-4 has-focus-visible:outline-current"
           >
             <input
               type="radio"
@@ -357,7 +357,8 @@ function Actions({ trip }: { trip: TripDetail }) {
           // The zip would lack the files that are still on their way.
           aria-disabled={busy || uploading}
           onClick={() => {
-            if (!uploading) run(async () => exportTrip(trip));
+            // What is on screen can be older than the last upload.
+            if (!uploading) run(async () => exportTrip(await api.trip(trip.id)));
           }}
         >
           Export with receipts

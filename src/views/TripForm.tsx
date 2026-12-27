@@ -169,7 +169,7 @@ export function TripForm({
       </Field>
       <ErrorText>{error}</ErrorText>
       <div className="flex gap-3">
-        <button type="submit" className="button button-primary" disabled={busy}>
+        <button type="submit" className="button button-primary" aria-disabled={busy}>
           Save trip
         </button>
         <button type="button" className="button" disabled={busy} onClick={onCancel}>

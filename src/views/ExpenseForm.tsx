@@ -70,6 +70,7 @@ export function ExpenseForm({
     <form
       ref={form}
       tabIndex={-1}
+      aria-label={initial ? "Edit expense" : "New expense"}
       onSubmit={submit}
       className="border-line bg-card space-y-4 rounded-lg border p-4 outline-none"
     >
@@ -133,7 +134,7 @@ export function ExpenseForm({
       </Field>
       <ErrorText>{error}</ErrorText>
       <div className="flex gap-3">
-        <button type="submit" className="button button-primary" disabled={busy}>
+        <button type="submit" className="button button-primary" aria-disabled={busy}>
           {busy ? "Saving…" : "Save expense"}
         </button>
         <button type="button" className="button" disabled={busy} onClick={onCancel}>
