@@ -122,18 +122,22 @@ async function findProvider(env: Env) {
 /** Claims can be missing, empty or of any type. */
 const text = (claim: unknown) => (typeof claim === "string" && claim ? claim : null);
 
+/** The page that was asked for, which shows the sign-in with this message. */
+const failed = (returnTo: string) => `${returnTo.replace(/[?#].*/s, "")}?error=failed`;
+
 const redirectUri = (env: Env) => new URL("/auth/callback", env.APP_URL).href;
 
 export const auth = new Hono<AppEnv>()
   .use(sameOrigin)
   .get("/login", async (c) => {
+    const returnTo = safeReturnTo(c.req.query("returnTo"));
     const found = await findProvider(c.env);
-    if (!found?.server.authorization_endpoint) return c.redirect("/?error=failed");
+    if (!found?.server.authorization_endpoint) return c.redirect(failed(returnTo));
     const login: PendingLogin = {
       state: oauth.generateRandomState(),
       nonce: oauth.generateRandomNonce(),
       verifier: oauth.generateRandomCodeVerifier(),
-      returnTo: safeReturnTo(c.req.query("returnTo")),
+      returnTo,
     };
     await setSignedCookie(
       c,
@@ -163,7 +167,7 @@ export const auth = new Hono<AppEnv>()
     if (typeof cookie !== "string") return c.redirect("/?error=expired");
     const login = JSON.parse(cookie) as PendingLogin;
     const found = await findProvider(c.env);
-    if (!found) return c.redirect("/?error=failed");
+    if (!found) return c.redirect(failed(login.returnTo));
     const { server, client, authentication } = found;
     let claims: oauth.IDToken | undefined;
     try {
@@ -189,9 +193,9 @@ export const auth = new Hono<AppEnv>()
       claims = oauth.getValidatedIdTokenClaims(tokens);
     } catch (error) {
       console.warn("Sign-in failed", error instanceof Error ? error.message : error);
-      return c.redirect("/?error=failed");
+      return c.redirect(failed(login.returnTo));
     }
-    if (!claims) return c.redirect("/?error=failed");
+    if (!claims) return c.redirect(failed(login.returnTo));
     await startSession(c, `${server.issuer} ${claims.sub}`, {
       name: text(claims.name) ?? text(claims.preferred_username) ?? "Traveller",
     });

@@ -35,13 +35,13 @@ describe("sign-in", () => {
 
   it("returns to the sign-in page when the provider is down", async () => {
     mockProvider({});
-    const { url, cookie } = await startLogin();
+    const { url, cookie } = await startLogin("/trips/1?tab=x");
     vi.stubGlobal("fetch", async () => Promise.reject(new Error("offline")));
     const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
     const callback = `/auth/callback?code=abc&state=${url.searchParams.get("state")}`;
-    for (const path of ["/auth/login", callback]) {
+    for (const path of ["/auth/login?returnTo=/trips/1", callback]) {
       const response = await request(path, { headers: { Cookie: cookie } });
-      expect(response.headers.get("Location"), path).toBe("/?error=failed");
+      expect(response.headers.get("Location"), path).toBe("/trips/1?error=failed");
     }
     expect(warnings).toHaveBeenCalledTimes(2);
     warnings.mockRestore();
