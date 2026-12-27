@@ -4,5 +4,6 @@ export default defineConfig({
   sortTailwindcss: {},
   sortPackageJson: true,
   printWidth: 100,
-  ignorePatterns: [".claude/**", "CHANGELOG.md"],
+  // Release Please writes the last two in its own format.
+  ignorePatterns: [".claude/**", ".release-please-manifest.json", "CHANGELOG.md"],
 });
