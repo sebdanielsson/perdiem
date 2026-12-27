@@ -248,6 +248,28 @@ describe("receipts", () => {
   });
 });
 
+it("deletes the file of an upload that outlives its trip and never finishes", async () => {
+  const stub = exports.UserStore.get(exports.UserStore.idFromName("outlived"));
+  const tripId = await stub.createTrip(trip);
+  const started = await stub.startUpload(tripId, {
+    expenseId: null,
+    filename: "a.png",
+    contentType: "image/png",
+    size: 12,
+  });
+  if (!started.ok) throw new Error(started.reason);
+  await stub.deleteTrip(tripId);
+  await env.RECEIPTS.put(started.key, PNG);
+  // Too early: the upload could still be running. The alarm has to come back.
+  expect(await runDurableObjectAlarm(stub)).toBe(true);
+  expect(await env.RECEIPTS.head(started.key)).not.toBeNull();
+  await runInDurableObject(stub, (_, state) => {
+    state.storage.sql.exec("UPDATE doomed_files SET delete_at = 1");
+  });
+  expect(await runDurableObjectAlarm(stub)).toBe(true);
+  expect(await env.RECEIPTS.head(started.key)).toBeNull();
+});
+
 it("keeps the reporting deadline when the user signs in again", async () => {
   const user = await signIn("deadline");
   expect(await (await user.get("/api/me")).json()).toMatchObject({ reportDays: null });

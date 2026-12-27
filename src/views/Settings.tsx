@@ -139,6 +139,8 @@ function CalendarFeed({ feed, reload, replace }: CalendarFeedProps) {
       {feed.enabled && url && (
         <div className="bg-tint space-y-3 rounded-md p-3">
           <p className="text-sm font-medium">Copy the link now. It is not shown again.</p>
+          {/* No webcal: link, because an app may open that without encryption. */}
+          <p className="text-sm">Add it as a new subscription in your calendar app.</p>
           <code className="block text-xs break-all">{url}</code>
           <div className="flex flex-wrap gap-3">
             <button
@@ -150,9 +152,6 @@ function CalendarFeed({ feed, reload, replace }: CalendarFeedProps) {
             >
               {copied ? "Copied" : "Copy link"}
             </button>
-            <a className="button" href={url.replace(/^https?:/, "webcal:")}>
-              Open in calendar app
-            </a>
           </div>
         </div>
       )}

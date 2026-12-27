@@ -118,10 +118,13 @@ function utcStamp(date: Date): string {
 }
 
 function escape(text: string): string {
-  return text
-    .replace(/[\\;,]/g, (character) => `\\${character}`)
-    .replace(/\r\n|\r|\n/g, "\\n")
-    .replace(/\p{Cc}/gu, "");
+  return (
+    text
+      .replace(/[\\;,]/g, (character) => `\\${character}`)
+      .replace(/\r\n|\r|\n/g, "\\n")
+      // A tab is the only control character that the format allows in text.
+      .replace(/[^\P{Cc}\t]/gu, "")
+  );
 }
 
 /** Lines are at most 75 bytes. Longer ones continue after a line break and a space. */

@@ -38,6 +38,11 @@ describe("calendar files", () => {
     );
   });
 
+  it("keep tabs, but no other control characters", () => {
+    const text = calendar([{ ...stored, title: "Room\t201\0\x07" }], ORIGIN, "full");
+    expect(unfold(text)).toContain("SUMMARY:Room\t201");
+  });
+
   it("escape text, so that it cannot add properties", () => {
     const text = calendar(
       [{ ...stored, title: "A, B; C\\D\r\nATTENDEE:x", notes: "one\ntwo" }],

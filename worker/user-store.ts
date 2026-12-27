@@ -73,8 +73,9 @@ const MIGRATIONS = [
   );
   CREATE INDEX receipts_by_trip ON receipts (trip_id);
   CREATE INDEX receipts_by_expense ON receipts (expense_id);
-  -- Files whose receipt is gone, until they are deleted from the bucket.
-  CREATE TABLE doomed_files (key TEXT PRIMARY KEY);
+  -- Files whose receipt is gone, until they are deleted from the bucket. A file that is still on
+  -- its way there waits until its upload must have ended.
+  CREATE TABLE doomed_files (key TEXT PRIMARY KEY, delete_at INTEGER NOT NULL);
   `,
 ];
 
@@ -322,7 +323,7 @@ export class UserStore extends DurableObject<Env> {
       this.sql.exec("UPDATE receipts SET uploaded = 1 WHERE id = ? RETURNING id", id).toArray()
         .length > 0;
     if (!finished) {
-      this.sql.exec("INSERT OR IGNORE INTO doomed_files VALUES (?)", this.key(id));
+      this.sql.exec("INSERT OR REPLACE INTO doomed_files VALUES (?, 0)", this.key(id));
       await this.deleteDoomedFiles();
     }
     return finished;
@@ -397,14 +398,17 @@ export class UserStore extends DurableObject<Env> {
     this.ctx.storage.transactionSync(() => {
       const stale = "uploaded = 0 AND created_at <= ?";
       this.sql.exec(
-        `INSERT OR IGNORE INTO doomed_files SELECT ? || id FROM receipts WHERE ${stale}`,
+        `INSERT OR IGNORE INTO doomed_files SELECT ? || id, 0 FROM receipts WHERE ${stale}`,
         this.key(""),
         now - UPLOAD_LIMIT,
       );
       this.sql.exec(`DELETE FROM receipts WHERE ${stale}`, now - UPLOAD_LIMIT);
     });
     await this.deleteDoomedFiles();
-    const uploading = this.rows("SELECT 1 FROM receipts WHERE uploaded = 0 LIMIT 1").length > 0;
+    const uploading =
+      this.rows(
+        "SELECT 1 FROM receipts WHERE uploaded = 0 UNION ALL SELECT 1 FROM doomed_files LIMIT 1",
+      ).length > 0;
     if (uploading) await this.scheduleCleanup(UPLOAD_LIMIT);
     else if (this.rows("SELECT 1 FROM sessions LIMIT 1").length > 0) {
       await this.scheduleCleanup(CLEANUP_INTERVAL);
@@ -419,8 +423,10 @@ export class UserStore extends DurableObject<Env> {
 
   private doom(column: "id" | "trip_id", value: string): void {
     this.sql.exec(
-      `INSERT OR IGNORE INTO doomed_files SELECT ? || id FROM receipts WHERE ${column} = ?`,
+      `INSERT OR IGNORE INTO doomed_files
+       SELECT ? || id, IIF(uploaded = 1, 0, created_at + ?) FROM receipts WHERE ${column} = ?`,
       this.key(""),
+      UPLOAD_LIMIT,
       value,
     );
   }
@@ -428,9 +434,10 @@ export class UserStore extends DurableObject<Env> {
   private async deleteDoomedFiles(): Promise<void> {
     // The bucket deletes at most 1,000 files at a time, and a query binds at most 100 values.
     for (;;) {
-      const keys = this.rows<{ key: string }>("SELECT key FROM doomed_files LIMIT 100").map(
-        ({ key }) => key,
-      );
+      const keys = this.rows<{ key: string }>(
+        "SELECT key FROM doomed_files WHERE delete_at <= ? LIMIT 100",
+        Date.now(),
+      ).map(({ key }) => key);
       if (keys.length === 0) return;
       try {
         await this.env.RECEIPTS.delete(keys);

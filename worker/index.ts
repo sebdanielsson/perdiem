@@ -135,7 +135,9 @@ const api = new Hono<AppEnv>()
   })
   .patch("/feed", async (c) => {
     const { mode } = await body(c, feedInput);
-    return (await c.var.user.setFeedMode(mode)) ? c.json({ ok: true }) : missing(c);
+    return (await c.var.user.setFeedMode(mode))
+      ? c.json({ ok: true })
+      : c.json({ error: "The calendar subscription is turned off" }, 404);
   })
   .delete("/feed", async (c) => {
     await c.var.user.disableFeed();
