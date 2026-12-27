@@ -11,12 +11,13 @@ import {
 import { api } from "../api.ts";
 import { DeadlineText, ErrorText, Link } from "../components.tsx";
 import { exportTrip } from "../export.ts";
-import { navigate, useAction, useLoad } from "../hooks.ts";
+import { navigate, useAction, useLoad, useTitle } from "../hooks.ts";
 import { CATEGORY_LABELS, formatDates, PAYER_LABELS, sumByCurrency, today } from "../labels.ts";
 import { ExpenseForm } from "./ExpenseForm.tsx";
 import { emptyTrip, TripForm } from "./TripForm.tsx";
 
 export function NewTrip() {
+  useTitle("New trip");
   return (
     <>
       <h1 className="mb-6 text-2xl font-semibold tracking-tight">New trip</h1>
@@ -32,6 +33,7 @@ export function NewTrip() {
 export function Trip({ id }: { id: string }) {
   const { data: trip, error, reload } = useLoad(useCallback(async () => api.trip(id), [id]));
   const [editing, setEditing] = useState(false);
+  useTitle(trip?.title);
   if (!trip) return <ErrorText>{error?.message}</ErrorText>;
   if (editing) {
     return (

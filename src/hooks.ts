@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 const subscribe = (listener: () => void) => {
   window.addEventListener("popstate", listener);
@@ -15,6 +15,13 @@ export function navigate(path: string): void {
   window.scrollTo(0, 0);
 }
 
+/** Names the page in the browser tab and history, and for screen readers. */
+export function useTitle(title: string | undefined): void {
+  useEffect(() => {
+    document.title = title ? `${title} · perdiem` : "perdiem";
+  }, [title]);
+}
+
 const toError = (thrown: unknown) => (thrown instanceof Error ? thrown : new Error(String(thrown)));
 
 type Loaded<T> = { data?: T; error?: Error };
@@ -22,25 +29,22 @@ type Loaded<T> = { data?: T; error?: Error };
 /** Loads on mount and on `reload`. `load` must be stable: pass a module function or a callback. */
 export function useLoad<T>(load: () => Promise<T>): Loaded<T> & { reload: () => Promise<void> } {
   const [state, setState] = useState<Loaded<T>>({});
-  const reload = useCallback(
-    async () =>
-      load().then(
-        (data) => setState({ data }),
-        // What is on screen stays, such as a link that is only shown once.
-        (error: unknown) => setState((previous) => ({ ...previous, error: toError(error) })),
-      ),
-    [load],
-  );
-  useEffect(() => {
-    let current = true;
-    load().then(
-      (data) => current && setState({ data }),
-      (error: unknown) => current && setState({ error: toError(error) }),
-    );
-    return () => {
-      current = false;
+  const latest = useRef(0);
+  const reload = useCallback(async () => {
+    // Loads can overlap. Only the one that started last may change what is on screen.
+    const number = ++latest.current;
+    const show = (next: (previous: Loaded<T>) => Loaded<T>) => {
+      if (number === latest.current) setState(next);
     };
+    await load().then(
+      (data) => show(() => ({ data })),
+      // What is on screen stays, such as a link that is only shown once.
+      (error: unknown) => show((previous) => ({ ...previous, error: toError(error) })),
+    );
   }, [load]);
+  useEffect(() => {
+    void reload();
+  }, [reload]);
   return { ...state, reload };
 }
 

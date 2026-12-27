@@ -2,7 +2,7 @@ import { useState, type SubmitEvent } from "react";
 import type { FeedMode, FeedStatus } from "../../shared/model.ts";
 import { api } from "../api.ts";
 import { ErrorText, Field, Select } from "../components.tsx";
-import { useAction, useLoad } from "../hooks.ts";
+import { useAction, useLoad, useTitle } from "../hooks.ts";
 import { REPORT_FROM_LABELS } from "../labels.ts";
 import { useProfile } from "../profile.ts";
 
@@ -12,8 +12,9 @@ const MODES: Record<FeedMode, string> = {
 };
 
 export function Settings() {
+  useTitle("Settings");
   const { data: feed, error, reload } = useLoad(api.feed);
-  const { busy, run } = useAction();
+  const { busy, error: signOutError, run } = useAction();
   return (
     <div className="space-y-8">
       <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
@@ -28,6 +29,7 @@ export function Settings() {
       >
         Sign out
       </button>
+      <ErrorText>{signOutError}</ErrorText>
     </div>
   );
 }

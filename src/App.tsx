@@ -1,7 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { api, ApiError, session } from "./api.ts";
 import { ErrorText, Link } from "./components.tsx";
-import { useLoad, usePath } from "./hooks.ts";
+import { useLoad, usePath, useTitle } from "./hooks.ts";
 import { ProfileContext } from "./profile.ts";
 import { Settings } from "./views/Settings.tsx";
 import { SignIn } from "./views/SignIn.tsx";
@@ -26,24 +26,42 @@ export function App() {
           {profile?.name ?? "Settings"}
         </Link>
       </header>
-      <main>
-        <ErrorText>{error?.message}</ErrorText>
-        {profile && (
-          <ProfileContext value={{ profile, reload }}>
-            <Page />
-          </ProfileContext>
-        )}
-      </main>
+      <ErrorText>{error?.message}</ErrorText>
+      {profile && (
+        <ProfileContext value={{ profile, reload }}>
+          <Main />
+        </ProfileContext>
+      )}
     </div>
   );
 }
 
-function Page() {
+function Main() {
   const path = usePath();
+  const main = useRef<HTMLElement>(null);
+  const shown = useRef(path);
+  // The link that was followed is gone, so move focus to the new page.
+  useEffect(() => {
+    if (shown.current !== path) main.current?.focus();
+    shown.current = path;
+  }, [path]);
+  return (
+    <main ref={main} tabIndex={-1} className="outline-none">
+      <Page path={path} />
+    </main>
+  );
+}
+
+function Page({ path }: { path: string }) {
   if (path === "/") return <Trips />;
   if (path === "/new") return <NewTrip />;
   if (path === "/settings") return <Settings />;
   const id = /^\/trips\/([\w-]+)$/.exec(path)?.[1];
   if (id) return <Trip key={id} id={id} />;
+  return <NotFound />;
+}
+
+function NotFound() {
+  useTitle("Not found");
   return <p>This page does not exist.</p>;
 }

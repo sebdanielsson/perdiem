@@ -1,6 +1,6 @@
 import { api } from "../api.ts";
 import { ErrorText } from "../components.tsx";
-import { useAction, useLoad } from "../hooks.ts";
+import { useAction, useLoad, useTitle } from "../hooks.ts";
 
 const ERRORS: Record<string, string> = {
   expired: "The sign-in took too long. Try again.",
@@ -8,6 +8,7 @@ const ERRORS: Record<string, string> = {
 };
 
 export function SignIn() {
+  useTitle("Sign in");
   const { data: config } = useLoad(api.config);
   const { busy, error, run } = useAction();
   const problem = ERRORS[new URLSearchParams(window.location.search).get("error") ?? ""];

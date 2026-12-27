@@ -1,10 +1,11 @@
 import type { TripSummary } from "../../shared/model.ts";
 import { api } from "../api.ts";
 import { DeadlineText, ErrorText, Link, StatusBadge } from "../components.tsx";
-import { useLoad } from "../hooks.ts";
+import { useLoad, useTitle } from "../hooks.ts";
 import { formatDates, sumByCurrency } from "../labels.ts";
 
 export function Trips() {
+  useTitle("Trips");
   const { data: trips, error } = useLoad(api.trips);
   const owed = (trips ?? [])
     .filter((trip) => trip.status !== "paid_out")

@@ -35,19 +35,22 @@ describe("trips", () => {
   });
 
   it.each([
-    ["no title", { title: " " }],
-    ["an impossible date", { startDate: "2026-02-30" }],
-    ["an end before the start", { endDate: "2026-03-09" }],
+    ["no title", { title: " " }, "Give the trip a title"],
+    ["an impossible date", { startDate: "2026-02-30" }, "startDate: Invalid ISO date"],
+    ["a mistyped year", { startDate: "0026-03-10" }, "Use a year from 2000 to 2099"],
+    ["an end before the start", { endDate: "2026-03-09" }, "The trip must end after it starts"],
     [
-      "an end time before the start time",
-      { endDate: "2026-03-10", startTime: "10:00", endTime: "09:00" },
+      "an end at the start",
+      { endDate: "2026-03-10", startTime: "10:00", endTime: "10:00" },
+      "The trip must end after it starts",
     ],
-    ["only one time", { startTime: "10:00" }],
-    ["an unknown time zone", { timeZone: "Mars/Olympus" }],
-  ])("are refused with %s", async (_, change) => {
+    ["only one time", { startTime: "10:00" }, "Set both times, or neither"],
+    ["an unknown time zone", { timeZone: "Mars/Olympus" }, "Unknown time zone"],
+  ])("are refused with %s", async (_, change, error) => {
     const user = await signIn("careless");
     const response = await user.json("POST", "/api/trips", { ...trip, ...change });
     expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error });
   });
 
   it("belong to one user", async () => {

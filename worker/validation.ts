@@ -2,7 +2,10 @@ import { CURRENCY_CODES } from "../shared/currencies.ts";
 import { z } from "zod";
 import { CATEGORIES, FEED_MODES, PAYERS, REPORT_FROM, STATUSES } from "../shared/model.ts";
 
-const date = z.iso.date();
+// The calendar format has four digits for the year, and a year such as 0026 is a typing mistake.
+const date = z.iso
+  .date()
+  .refine((day) => day >= "2000-01-01" && day <= "2099-12-31", "Use a year from 2000 to 2099");
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const text = (max: number) => z.string().trim().max(max);
 
@@ -16,7 +19,7 @@ const timeZone = z.string().refine((zone) => {
 
 export const tripInput = z
   .object({
-    title: text(120).min(1),
+    title: text(120).refine((title) => title !== "", "Give the trip a title"),
     purpose: text(500),
     destination: text(200),
     lodging: text(300),

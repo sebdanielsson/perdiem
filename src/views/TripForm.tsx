@@ -169,7 +169,7 @@ export function TripForm({
         <button type="submit" className="button button-primary" disabled={busy}>
           Save trip
         </button>
-        <button type="button" className="button" onClick={onCancel}>
+        <button type="button" className="button" disabled={busy} onClick={onCancel}>
           Cancel
         </button>
       </div>

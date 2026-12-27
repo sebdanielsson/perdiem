@@ -47,15 +47,13 @@ export async function exportTrip(trip: TripDetail): Promise<void> {
     ...trip.receipts.map(async (receipt) => {
       const response = await fetch(api.receiptUrl(trip.id, receipt.id));
       if (!response.ok) throw new Error(`Could not download ${receipt.filename}`);
-      // Photos and PDFs are compressed already.
-      files[`receipts/${names.get(receipt.id)}`] = [
-        new Uint8Array(await response.arrayBuffer()),
-        { level: 0 },
-      ];
+      files[`receipts/${names.get(receipt.id)}`] = new Uint8Array(await response.arrayBuffer());
     }),
   ]);
   const data = await new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) => {
-    zip(files, (error, result) => (error ? reject(error) : resolve(result)));
+    // Level 0 for every file: to compress a large one, fflate starts a worker from a blob: address,
+    // which the Content-Security-Policy blocks.
+    zip(files, { level: 0 }, (error, result) => (error ? reject(error) : resolve(result)));
   });
   download(new Blob([data], { type: "application/zip" }), `${trip.startDate} ${trip.title}.zip`);
 }

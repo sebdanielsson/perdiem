@@ -20,7 +20,10 @@ async function body<T extends z.ZodType>(c: Context<AppEnv>, schema: T): Promise
   const result = schema.safeParse(json);
   if (result.success) return result.data;
   const [issue] = result.error.issues;
-  throw new InvalidInput(issue ? `${issue.path.join(".")}: ${issue.message}` : "Invalid input");
+  if (!issue) throw new InvalidInput("Invalid input");
+  // Messages from the rules in validation.ts are written for the user. Zod's own need the field.
+  const field = issue.code === "custom" ? "" : `${issue.path.join(".")}: `;
+  throw new InvalidInput(field + issue.message);
 }
 
 const missing = (c: Context<AppEnv>) => c.json({ error: "Not found" }, 404);
