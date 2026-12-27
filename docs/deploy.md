@@ -33,16 +33,18 @@ OIDC_CLIENT_SECRET=<from the provider>
 ```
 
 ```sh
-pnpm exec cf deploy --secrets-file .env.production
+PERDIEM_DOMAIN=perdiem.example.com pnpm exec cf deploy --secrets-file .env.production
 ```
 
-Later deployments keep the settings: `pnpm run deploy`. To use your own domain, add `domains: ["perdiem.example.com"]` to the Worker in `cloudflare.config.ts`.
+`PERDIEM_DOMAIN` has to belong to a domain in your Cloudflare account. Cloudflare creates the DNS record and the certificate. Leave it out to use the Worker's `workers.dev` address.
+
+Later deployments keep the settings, but not the domain: `PERDIEM_DOMAIN=perdiem.example.com pnpm run deploy`.
 
 `APP_URL` has to match the address in the browser. Changing `SESSION_SECRET` signs everyone out.
 
 ## Deploy on push
 
-[Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) can deploy from GitHub. Connect the repository to the Worker, and set the build command to `pnpm build` and the deploy command to `pnpm exec cf deploy --prebuilt`.
+[Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) can deploy from GitHub. Connect the repository to the Worker, and set the build command to `pnpm build` and the deploy command to `pnpm exec cf deploy --prebuilt`. If you use your own domain, add `PERDIEM_DOMAIN` as a build variable.
 
 ## Free plan
 
