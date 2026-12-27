@@ -363,17 +363,23 @@ function Actions({ trip }: { trip: TripDetail }) {
         >
           Export with receipts
         </button>
-        <a
+        <button
+          type="button"
           className="button"
-          href={api.calendarUrl(trip.id)}
           // The browser would ask whether to leave the page and stop the uploads.
-          aria-disabled={uploading}
-          onClick={(event) => {
-            if (uploading) event.preventDefault();
+          aria-disabled={busy || uploading}
+          onClick={() => {
+            if (uploading) return;
+            run(async () => {
+              // An error at the address below would replace the app, so it has to come up here.
+              await api.trip(trip.id);
+              // Not fetched like the export: phones offer to add the event when they open it.
+              window.location.assign(api.calendarUrl(trip.id));
+            });
           }}
         >
           Add to calendar
-        </a>
+        </button>
         <button
           type="button"
           className="button button-danger sm:ml-auto"

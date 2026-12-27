@@ -78,6 +78,7 @@ it("lets the owner download one trip", async () => {
   expect(response.status).toBe(200);
   expect(response.headers.get("Content-Type")).toBe("text/calendar; charset=utf-8");
   expect(response.headers.get("Content-Disposition")).toMatch(/^attachment/);
+  expect(response.headers.get("Strict-Transport-Security")).toBe("max-age=15552000");
   const lines = unfold(await response.text());
   expect(lines.filter((line) => line.startsWith("SUMMARY"))).toEqual(["SUMMARY:Conference"]);
 });

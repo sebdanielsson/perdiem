@@ -58,7 +58,6 @@ function times(trip: Trip): string[] {
     return [
       `DTSTART;VALUE=DATE:${trip.startDate.replaceAll("-", "")}`,
       `DTEND;VALUE=DATE:${end.toISOString().slice(0, 10).replaceAll("-", "")}`,
-      "TRANSP:TRANSPARENT",
     ];
   }
   return [

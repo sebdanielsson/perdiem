@@ -145,7 +145,13 @@ const api = new Hono<AppEnv>()
   });
 
 const app = new Hono<AppEnv>()
-  .use(secureHeaders({ referrerPolicy: "no-referrer" }))
+  .use(
+    secureHeaders({
+      referrerPolicy: "no-referrer",
+      // Without includeSubDomains, which would also bind other services below this address.
+      strictTransportSecurity: "max-age=15552000",
+    }),
+  )
   .use(async (c, next) => {
     await next();
     c.header("Cache-Control", "private, no-store");
