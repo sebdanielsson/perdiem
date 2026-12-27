@@ -22,7 +22,8 @@ async function body<T extends z.ZodType>(c: Context<AppEnv>, schema: T): Promise
   const [issue] = result.error.issues;
   if (!issue) throw new InvalidInput("Invalid input");
   // Messages from the rules in validation.ts are written for the user. Zod's own need the field.
-  const field = issue.code === "custom" ? "" : `${issue.path.join(".")}: `;
+  const field =
+    issue.code === "custom" || issue.path.length === 0 ? "" : `${issue.path.join(".")}: `;
   throw new InvalidInput(field + issue.message);
 }
 

@@ -25,7 +25,7 @@ export function SignIn() {
         <button
           type="button"
           className="button"
-          disabled={busy}
+          aria-disabled={busy}
           onClick={() => run(async () => api.devSignIn().then(() => window.location.reload()))}
         >
           Continue as test user

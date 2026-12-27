@@ -172,9 +172,10 @@ function CalendarFeed({ feed, reload, replace }: CalendarFeedProps) {
             <button
               type="button"
               className="button"
-              disabled={busy}
+              aria-disabled={busy}
               onClick={() => {
-                if (window.confirm("Make a new link? The current one stops working.")) createLink();
+                if (!busy && window.confirm("Make a new link? The current one stops working."))
+                  createLink();
               }}
             >
               New link
@@ -182,9 +183,10 @@ function CalendarFeed({ feed, reload, replace }: CalendarFeedProps) {
             <button
               type="button"
               className="button button-danger"
-              disabled={busy}
+              aria-disabled={busy}
               onClick={() => {
-                if (!window.confirm("Turn off? The current link stops working for good.")) return;
+                if (busy || !window.confirm("Turn off? The current link stops working for good."))
+                  return;
                 run(async () => {
                   await api.disableFeed();
                   setUrl(null);
@@ -200,7 +202,7 @@ function CalendarFeed({ feed, reload, replace }: CalendarFeedProps) {
         <button
           type="button"
           className="button button-primary"
-          disabled={busy}
+          aria-disabled={busy}
           onClick={createLink}
         >
           Turn on

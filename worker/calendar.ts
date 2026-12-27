@@ -1,3 +1,4 @@
+import { addDays } from "../shared/dates.ts";
 import { STATUS_LABELS, type FeedMode, type Trip } from "../shared/model.ts";
 
 const encoder = new TextEncoder();
@@ -52,12 +53,10 @@ function event(trip: Trip, appUrl: string, mode: FeedMode): string[] {
 
 function times(trip: Trip): string[] {
   if (trip.startTime === null || trip.endTime === null) {
-    // An all-day event's end is the day after its last day.
-    const end = new Date(`${trip.endDate}T00:00:00Z`);
-    end.setUTCDate(end.getUTCDate() + 1);
     return [
       `DTSTART;VALUE=DATE:${trip.startDate.replaceAll("-", "")}`,
-      `DTEND;VALUE=DATE:${end.toISOString().slice(0, 10).replaceAll("-", "")}`,
+      // An all-day event's end is the day after its last day.
+      `DTEND;VALUE=DATE:${addDays(trip.endDate, 1).replaceAll("-", "")}`,
     ];
   }
   return [

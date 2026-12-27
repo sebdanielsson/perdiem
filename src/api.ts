@@ -23,7 +23,9 @@ export class ApiError extends Error {
 export const session = new EventTarget();
 
 async function request(method: string, path: string, body?: BodyInit): Promise<Response> {
-  const response = await fetch(path, { method, body });
+  const response = await fetch(path, { method, body }).catch((error: unknown) => {
+    throw new Error("Could not reach the server. Check your connection.", { cause: error });
+  });
   if (response.ok) return response;
   if (response.status === 401 && path !== "/api/me") session.dispatchEvent(new Event("ended"));
   const problem = (await response.json().catch(() => null)) as { error?: string } | null;

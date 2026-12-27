@@ -243,9 +243,12 @@ function Expenses({ trip, reload }: SectionProps) {
                   type="button"
                   className="text-danger min-h-11 cursor-pointer"
                   aria-label={`Delete ${nameOf(expense)}`}
-                  disabled={busy}
+                  aria-disabled={busy}
                   onClick={() => {
-                    if (!window.confirm("Delete this expense? Its receipts stay on the trip.")) {
+                    if (
+                      busy ||
+                      !window.confirm("Delete this expense? Its receipts stay on the trip.")
+                    ) {
                       return;
                     }
                     run(async () => {
@@ -294,9 +297,9 @@ function ReceiptList({
               type="button"
               className="size-11 shrink-0 cursor-pointer"
               aria-label={`Delete ${receipt.filename}`}
-              disabled={busy}
+              aria-disabled={busy}
               onClick={() => {
-                if (!window.confirm(`Delete ${receipt.filename}?`)) return;
+                if (busy || !window.confirm(`Delete ${receipt.filename}?`)) return;
                 run(async () => {
                   await api.deleteReceipt(trip.id, receipt.id);
                   await reload();
@@ -383,9 +386,10 @@ function Actions({ trip }: { trip: TripDetail }) {
         <button
           type="button"
           className="button button-danger sm:ml-auto"
-          disabled={busy}
+          aria-disabled={busy}
           onClick={() => {
-            if (!window.confirm("Delete this trip with all its expenses and receipts?")) return;
+            if (busy || !window.confirm("Delete this trip with all its expenses and receipts?"))
+              return;
             run(async () => api.deleteTrip(trip.id).then(() => navigate("/")));
           }}
         >

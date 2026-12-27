@@ -73,7 +73,10 @@ export function useLoad<T>(
   return { ...state, reload, replace };
 }
 
-/** Runs one action at a time and keeps its error for display. */
+/**
+ * Runs one action at a time and keeps its error for display. Give the button that starts it
+ * `aria-disabled`: with `disabled` it would lose keyboard focus.
+ */
 export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
