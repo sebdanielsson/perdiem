@@ -16,7 +16,16 @@ export function App() {
     session.addEventListener("ended", check);
     return () => session.removeEventListener("ended", check);
   }, [reload]);
-  if (error instanceof ApiError && error.status === 401) return <SignIn />;
+  if (error instanceof ApiError && error.status === 401) {
+    return (
+      <>
+        <div className="mx-auto max-w-3xl px-4 pt-4">
+          <UploadStatus />
+        </div>
+        <SignIn />
+      </>
+    );
+  }
   return (
     <div className="mx-auto max-w-3xl px-4 pb-16">
       <header className="flex items-center justify-between py-4">

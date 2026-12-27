@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { api } from "./api.ts";
 
 interface Uploads {
@@ -28,6 +28,16 @@ const subscribe = (listener: () => void) => {
 
 export function useUploads(): Uploads {
   return useSyncExternalStore(subscribe, () => uploads);
+}
+
+/** Calls `reload` each time an upload ends. */
+export function useReloadAfterUpload(reload: () => Promise<void>): void {
+  const { finished } = useUploads();
+  const seen = useRef(finished);
+  useEffect(() => {
+    if (seen.current !== finished) void reload();
+    seen.current = finished;
+  }, [finished, reload]);
 }
 
 export const dismissFailures = () => update({ failures: [] });

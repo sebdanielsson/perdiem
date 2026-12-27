@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   formatAmount,
   STATUSES,
@@ -12,8 +12,15 @@ import { api } from "../api.ts";
 import { DeadlineText, ErrorText, Link } from "../components.tsx";
 import { exportTrip } from "../export.ts";
 import { navigate, useAction, useFocusOnChange, useLoad, useTitle } from "../hooks.ts";
-import { CATEGORY_LABELS, formatDates, PAYER_LABELS, sumByCurrency, today } from "../labels.ts";
-import { uploadReceipts, useUploads } from "../uploads.ts";
+import {
+  CATEGORY_LABELS,
+  formatDates,
+  formatTimes,
+  PAYER_LABELS,
+  sumByCurrency,
+  today,
+} from "../labels.ts";
+import { uploadReceipts, useReloadAfterUpload } from "../uploads.ts";
 import { ExpenseForm } from "./ExpenseForm.tsx";
 import { emptyTrip, TripForm } from "./TripForm.tsx";
 
@@ -36,12 +43,7 @@ export function Trip({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   useTitle(trip?.title);
   const view = useFocusOnChange<HTMLDivElement>(editing);
-  const { finished } = useUploads();
-  const seen = useRef(finished);
-  useEffect(() => {
-    if (seen.current !== finished) void reload();
-    seen.current = finished;
-  }, [finished, reload]);
+  useReloadAfterUpload(reload);
   if (!trip) return <ErrorText>{error?.message}</ErrorText>;
   if (editing) {
     return (
@@ -72,10 +74,7 @@ export function Trip({ id }: { id: string }) {
 }
 
 function Overview({ trip, onEdit }: { trip: TripDetail; onEdit: () => void }) {
-  const times =
-    trip.startTime && trip.endTime
-      ? `Leaves ${trip.startTime}, back ${trip.endTime} (${trip.timeZone.replaceAll("_", " ")})`
-      : null;
+  const times = formatTimes(trip);
   const facts = [
     ["Purpose", trip.purpose],
     ["Lodging", trip.lodging],
@@ -144,6 +143,8 @@ function Reporting({ trip, reload }: SectionProps) {
   );
 }
 
+const nameOf = (expense: Expense) => expense.description || CATEGORY_LABELS[expense.category];
+
 function Expenses({ trip, reload }: SectionProps) {
   const [open, setOpen] = useState<"new" | Expense | null>(null);
   const section = useRef<HTMLElement>(null);
@@ -152,10 +153,11 @@ function Expenses({ trip, reload }: SectionProps) {
   const now = today();
   const duringTrip = now >= trip.startDate && now <= trip.endDate;
 
+  // For when the control that had focus is gone.
+  const focusSection = () => section.current?.focus({ preventScroll: true });
   const close = () => {
     setOpen(null);
-    // The form had focus.
-    section.current?.focus({ preventScroll: true });
+    focusSection();
   };
 
   const save = async (id: string | null, input: ExpenseInput, files: File[]) => {
@@ -188,7 +190,12 @@ function Expenses({ trip, reload }: SectionProps) {
           </p>
         </div>
         {open !== "new" && (
-          <button type="button" className="button button-primary" onClick={() => setOpen("new")}>
+          <button
+            type="button"
+            className="button button-primary"
+            disabled={open !== null}
+            onClick={() => setOpen("new")}
+          >
             Add expense
           </button>
         )}
@@ -204,9 +211,7 @@ function Expenses({ trip, reload }: SectionProps) {
           ) : (
             <li key={expense.id} className="py-3">
               <div className="flex justify-between gap-3">
-                <p className="min-w-0 font-medium break-words">
-                  {expense.description || CATEGORY_LABELS[expense.category]}
-                </p>
+                <p className="min-w-0 font-medium break-words">{nameOf(expense)}</p>
                 <p className="shrink-0 font-medium tabular-nums">
                   {formatAmount(expense.amount, expense.currency)}
                 </p>
@@ -219,11 +224,14 @@ function Expenses({ trip, reload }: SectionProps) {
                 trip={trip}
                 receipts={trip.receipts.filter((receipt) => receipt.expenseId === expense.id)}
                 reload={reload}
+                onDeleted={focusSection}
               />
               <div className="mt-1 flex gap-4 text-sm">
                 <button
                   type="button"
-                  className="text-accent min-h-11 cursor-pointer"
+                  className="text-accent min-h-11 cursor-pointer disabled:cursor-default disabled:opacity-60"
+                  aria-label={`Edit ${nameOf(expense)}`}
+                  disabled={open !== null}
                   onClick={() => setOpen(expense)}
                 >
                   Edit
@@ -231,12 +239,17 @@ function Expenses({ trip, reload }: SectionProps) {
                 <button
                   type="button"
                   className="text-danger min-h-11 cursor-pointer"
+                  aria-label={`Delete ${nameOf(expense)}`}
                   disabled={busy}
                   onClick={() => {
                     if (!window.confirm("Delete this expense? Its receipts stay on the trip.")) {
                       return;
                     }
-                    run(async () => api.deleteExpense(trip.id, expense.id).then(reload));
+                    run(async () => {
+                      await api.deleteExpense(trip.id, expense.id);
+                      await reload();
+                      focusSection();
+                    });
                   }}
                 >
                   Delete
@@ -250,7 +263,12 @@ function Expenses({ trip, reload }: SectionProps) {
   );
 }
 
-function ReceiptList({ trip, receipts, reload }: SectionProps & { receipts: Receipt[] }) {
+function ReceiptList({
+  trip,
+  receipts,
+  reload,
+  onDeleted,
+}: SectionProps & { receipts: Receipt[]; onDeleted: () => void }) {
   const { busy, error, run } = useAction();
   if (receipts.length === 0) return null;
   return (
@@ -276,7 +294,11 @@ function ReceiptList({ trip, receipts, reload }: SectionProps & { receipts: Rece
               disabled={busy}
               onClick={() => {
                 if (!window.confirm(`Delete ${receipt.filename}?`)) return;
-                run(async () => api.deleteReceipt(trip.id, receipt.id).then(reload));
+                run(async () => {
+                  await api.deleteReceipt(trip.id, receipt.id);
+                  await reload();
+                  onDeleted();
+                });
               }}
             >
               ×
@@ -290,12 +312,18 @@ function ReceiptList({ trip, receipts, reload }: SectionProps & { receipts: Rece
 }
 
 function LooseReceipts({ trip, reload }: SectionProps) {
+  const section = useRef<HTMLElement>(null);
   const loose = trip.receipts.filter((receipt) => receipt.expenseId === null);
   return (
-    <section>
+    <section ref={section} tabIndex={-1} className="outline-none">
       <h2 className="text-lg font-semibold">Other receipts and tickets</h2>
       <p className="text-muted text-sm">For files that do not belong to one expense.</p>
-      <ReceiptList trip={trip} receipts={loose} reload={reload} />
+      <ReceiptList
+        trip={trip}
+        receipts={loose}
+        reload={reload}
+        onDeleted={() => section.current?.focus({ preventScroll: true })}
+      />
       <label className="button has-focus-visible:outline-accent mt-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2">
         Add files
         <input

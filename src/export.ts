@@ -1,7 +1,7 @@
 import type { AsyncZippable } from "fflate";
 import { decimalAmount, type TripDetail } from "../shared/model.ts";
 import { api } from "./api.ts";
-import { CATEGORY_LABELS, formatDates, PAYER_LABELS } from "./labels.ts";
+import { CATEGORY_LABELS, formatDates, formatTimes, PAYER_LABELS } from "./labels.ts";
 
 const HEADINGS = [
   "Date",
@@ -45,9 +45,9 @@ export async function exportTrip(trip: TripDetail): Promise<void> {
   const [{ zip }] = await Promise.all([
     import("fflate"),
     ...trip.receipts.map(async (receipt) => {
-      const response = await fetch(api.receiptUrl(trip.id, receipt.id));
-      if (!response.ok) throw new Error(`Could not download ${receipt.filename}`);
-      files[`receipts/${names.get(receipt.id)}`] = new Uint8Array(await response.arrayBuffer());
+      files[`receipts/${names.get(receipt.id)}`] = new Uint8Array(
+        await api.receipt(trip.id, receipt.id),
+      );
     }),
   ]);
   const data = await new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) => {
@@ -75,6 +75,7 @@ function escapeHtml(text: string): string {
 function summary(trip: TripDetail, rows: string[][]): string {
   const facts = [
     ["Dates", formatDates(trip)],
+    ["Times", formatTimes(trip) ?? ""],
     ["Destination", trip.destination],
     ["Purpose", trip.purpose],
     ["Lodging", trip.lodging],

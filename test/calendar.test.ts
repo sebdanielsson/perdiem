@@ -98,7 +98,9 @@ describe("the calendar feed", () => {
     };
     const first = await enable();
     await user.json("PATCH", "/api/feed", { mode: "away" });
-    expect(await (await request(first)).text()).toContain("SUMMARY:Away");
+    const away = await (await request(first)).text();
+    expect(away).toContain("SUMMARY:Away");
+    expect(away).toContain("SEQUENCE:1");
     const second = await enable();
     expect((await request(first)).status).toBe(404);
     expect((await request(second)).status).toBe(200);

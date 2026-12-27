@@ -371,6 +371,8 @@ export class UserStore extends DurableObject<Env> {
 
   setFeedMode(mode: FeedMode): void {
     this.sql.exec("UPDATE feed SET mode = ?", mode);
+    // Every event reads differently now, and calendars look for a new revision.
+    this.sql.exec("UPDATE trips SET revision = revision + 1, updated_at = ?", Date.now());
   }
 
   disableFeed(): void {

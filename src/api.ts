@@ -22,13 +22,16 @@ export class ApiError extends Error {
 /** Tells the app when the session has ended. */
 export const session = new EventTarget();
 
-async function call<T>(method: string, path: string, body?: BodyInit): Promise<T> {
+async function request(method: string, path: string, body?: BodyInit): Promise<Response> {
   const response = await fetch(path, { method, body });
-  if (response.ok) return (await response.json()) as T;
+  if (response.ok) return response;
   if (response.status === 401 && path !== "/api/me") session.dispatchEvent(new Event("ended"));
   const problem = (await response.json().catch(() => null)) as { error?: string } | null;
   throw new ApiError(response.status, problem?.error ?? `The server answered ${response.status}`);
 }
+
+const call = async <T>(method: string, path: string, body?: BodyInit) =>
+  (await (await request(method, path, body)).json()) as T;
 
 const send = async <T>(method: string, path: string, body?: unknown) =>
   call<T>(method, path, body === undefined ? undefined : JSON.stringify(body));
@@ -62,6 +65,8 @@ export const api = {
     if (expense) query.set("expense", expense);
     return call<{ id: string }>("POST", `${tripPath(trip)}/receipts?${query}`, file);
   },
+  receipt: async (trip: string, id: string) =>
+    (await request("GET", api.receiptUrl(trip, id))).arrayBuffer(),
   receiptUrl: (trip: string, id: string) => `${tripPath(trip)}/receipts/${id}`,
   deleteReceipt: async (trip: string, id: string) =>
     send("DELETE", `${tripPath(trip)}/receipts/${id}`),

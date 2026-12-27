@@ -3,10 +3,12 @@ import { api } from "../api.ts";
 import { DeadlineText, ErrorText, Link, StatusBadge } from "../components.tsx";
 import { useLoad, useTitle } from "../hooks.ts";
 import { formatDates, sumByCurrency } from "../labels.ts";
+import { useReloadAfterUpload } from "../uploads.ts";
 
 export function Trips() {
   useTitle("Trips");
-  const { data: trips, error } = useLoad(api.trips);
+  const { data: trips, error, reload } = useLoad(api.trips);
+  useReloadAfterUpload(reload);
   const owed = (trips ?? [])
     .filter((trip) => trip.status !== "paid_out")
     .flatMap((trip) => trip.totals.filter((total) => total.paidBy === "me"));

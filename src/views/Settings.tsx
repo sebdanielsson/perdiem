@@ -2,7 +2,7 @@ import { useState, type SubmitEvent } from "react";
 import type { FeedMode, FeedStatus } from "../../shared/model.ts";
 import { api } from "../api.ts";
 import { ErrorText, Field, Select } from "../components.tsx";
-import { useAction, useLoad, useTitle } from "../hooks.ts";
+import { useAction, useFocusOnChange, useLoad, useTitle } from "../hooks.ts";
 import { REPORT_FROM_LABELS } from "../labels.ts";
 import { useProfile } from "../profile.ts";
 
@@ -82,6 +82,8 @@ function CalendarFeed({ feed, reload }: { feed: FeedStatus; reload: () => Promis
   const [copied, setCopied] = useState(false);
   const { busy, error, run } = useAction();
 
+  // The link is shown once, so take the user to it.
+  const panel = useFocusOnChange<HTMLElement>(url);
   const createLink = () =>
     run(async () => {
       setUrl((await api.resetFeed(mode)).url);
@@ -90,7 +92,11 @@ function CalendarFeed({ feed, reload }: { feed: FeedStatus; reload: () => Promis
     });
 
   return (
-    <section className="border-line bg-card space-y-4 rounded-lg border p-4">
+    <section
+      ref={panel}
+      tabIndex={-1}
+      className="border-line bg-card space-y-4 rounded-lg border p-4 outline-none"
+    >
       <div>
         <h2 className="text-lg font-semibold">Calendar subscription</h2>
         <p className="text-muted mt-1 text-sm">

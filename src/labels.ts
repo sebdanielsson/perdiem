@@ -38,6 +38,15 @@ export function formatDates(trip: Pick<TripInput, "startDate" | "endDate">): str
   return dateFormat.formatRange(new Date(trip.startDate), new Date(trip.endDate));
 }
 
+/** Null for an all-day trip. */
+export function formatTimes(
+  trip: Pick<TripInput, "startTime" | "endTime" | "timeZone">,
+): string | null {
+  return trip.startTime && trip.endTime
+    ? `Leaves ${trip.startTime}, back ${trip.endTime} (${trip.timeZone.replaceAll("_", " ")})`
+    : null;
+}
+
 /** Today where the user is: toISOString would give the date in UTC. */
 export function today(): string {
   return new Intl.DateTimeFormat("sv-SE").format(new Date());
