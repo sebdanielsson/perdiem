@@ -5,6 +5,7 @@ import { ErrorText, Field, Select } from "../components.tsx";
 import { useAction, useFocusOnChange, useLoad, useTitle } from "../hooks.ts";
 import { REPORT_FROM_LABELS } from "../labels.ts";
 import { useProfile } from "../profile.ts";
+import { useUploads } from "../uploads.ts";
 
 const MODES: Record<FeedMode, string> = {
   full: "All but expenses and receipts",
@@ -15,6 +16,7 @@ export function Settings() {
   useTitle("Settings");
   const { data: feed, error, reload, replace } = useLoad(api.feed);
   const { busy, error: signOutError, run } = useAction();
+  const uploading = useUploads().active > 0;
   return (
     <div className="space-y-8">
       <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
@@ -24,8 +26,11 @@ export function Settings() {
       <button
         type="button"
         className="button"
-        disabled={busy}
-        onClick={() => run(async () => api.signOut().then(() => window.location.assign("/")))}
+        // Without the session, the receipts that are still on their way would be refused.
+        aria-disabled={busy || uploading}
+        onClick={() => {
+          if (!uploading) run(async () => api.signOut().then(() => window.location.assign("/")));
+        }}
       >
         Sign out
       </button>
