@@ -66,7 +66,6 @@ describe("sign-in", () => {
     const me = await request("/api/me", { headers: { Cookie: cookieOf(response, "session") } });
     expect(await me.json()).toEqual({
       name: "Ada",
-      email: null,
       reportDays: null,
       reportFrom: "start",
     });

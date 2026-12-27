@@ -20,7 +20,7 @@ import {
   sumByCurrency,
   today,
 } from "../labels.ts";
-import { uploadReceipts, useReloadAfterUpload } from "../uploads.ts";
+import { uploadReceipts, useReloadAfterUpload, useUploads } from "../uploads.ts";
 import { ExpenseForm } from "./ExpenseForm.tsx";
 import { emptyTrip, TripForm } from "./TripForm.tsx";
 
@@ -346,6 +346,7 @@ function LooseReceipts({ trip, reload }: SectionProps) {
 }
 
 function Actions({ trip }: { trip: TripDetail }) {
+  const uploading = useUploads().active > 0;
   const { busy, error, run } = useAction();
   return (
     <section className="border-line border-t pt-6">
@@ -353,8 +354,11 @@ function Actions({ trip }: { trip: TripDetail }) {
         <button
           type="button"
           className="button"
-          disabled={busy}
-          onClick={() => run(async () => exportTrip(trip))}
+          // The zip would lack the files that are still on their way.
+          aria-disabled={busy || uploading}
+          onClick={() => {
+            if (!uploading) run(async () => exportTrip(trip));
+          }}
         >
           Export with receipts
         </button>

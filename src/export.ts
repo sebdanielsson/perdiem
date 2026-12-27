@@ -41,17 +41,20 @@ export async function exportTrip(trip: TripDetail): Promise<void> {
     // The byte order mark makes Excel read the file as UTF-8.
     "expenses.csv": encoder.encode(`\uFEFF${[HEADINGS, ...rows].map(csvRow).join("\r\n")}\r\n`),
   };
+  // A few at a time: a phone could run out of memory or connections with all at once.
+  for (let start = 0; start < trip.receipts.length; start += 4) {
+    await Promise.all(
+      trip.receipts.slice(start, start + 4).map(async (receipt) => {
+        files[`receipts/${names.get(receipt.id)}`] = new Uint8Array(
+          await api.receipt(trip.id, receipt.id).catch((error: unknown) => {
+            throw new Error(`Could not download ${receipt.filename}`, { cause: error });
+          }),
+        );
+      }),
+    );
+  }
   // Few visits export anything, so the zip code loads only when it is needed.
-  const [{ zip }] = await Promise.all([
-    import("fflate"),
-    ...trip.receipts.map(async (receipt) => {
-      files[`receipts/${names.get(receipt.id)}`] = new Uint8Array(
-        await api.receipt(trip.id, receipt.id).catch((error: unknown) => {
-          throw new Error(`Could not download ${receipt.filename}`, { cause: error });
-        }),
-      );
-    }),
-  ]);
+  const { zip } = await import("fflate");
   const data = await new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) => {
     // Level 0 for every file: to compress a large one, fflate starts a worker from a blob: address,
     // which the Content-Security-Policy blocks.
@@ -74,7 +77,7 @@ function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
 }
 
-function summary(trip: TripDetail, rows: string[][]): string {
+export function summary(trip: TripDetail, rows: string[][]): string {
   const facts = [
     ["Dates", formatDates(trip)],
     ["Times", formatTimes(trip) ?? ""],

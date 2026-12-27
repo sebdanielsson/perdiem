@@ -134,8 +134,8 @@ const api = new Hono<AppEnv>()
     return c.json({ url: `${appOrigin(c.env)}/cal/${c.var.user.id.toString()}/${token}.ics` }, 201);
   })
   .patch("/feed", async (c) => {
-    await c.var.user.setFeedMode((await body(c, feedInput)).mode);
-    return c.json({ ok: true });
+    const { mode } = await body(c, feedInput);
+    return (await c.var.user.setFeedMode(mode)) ? c.json({ ok: true }) : missing(c);
   })
   .delete("/feed", async (c) => {
     await c.var.user.disableFeed();

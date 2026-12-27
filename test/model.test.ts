@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { CURRENCY_CODES } from "../shared/currencies.ts";
 import { decimalAmount, formatAmount, parseAmount } from "../shared/model.ts";
 import { addDays } from "../shared/dates.ts";
-import { csvRow } from "../src/export.ts";
+import { csvRow, summary } from "../src/export.ts";
 import { reportDeadline } from "../src/labels.ts";
 import { cleanFilename, contentDisposition, detectType } from "../worker/receipts.ts";
+import { trip as conference } from "./helpers.ts";
 
 describe("amounts", () => {
   it("are read as people write them", () => {
@@ -75,4 +76,25 @@ it("shortens long filenames without losing the extension or splitting a characte
   const name = cleanFilename(`${"a".repeat(139)}🧾🧾🧾.pdf`);
   expect(name).toBe(`${"a".repeat(139)}🧾.pdf`);
   expect(contentDisposition(name)).toContain("%F0%9F%A7%BE.pdf");
+});
+
+it("escapes everything in the exported summary", () => {
+  const markup = '<img src=x onerror="alert(1)">';
+  const page = summary(
+    {
+      ...conference,
+      title: markup,
+      notes: markup,
+      id: "1",
+      status: "reported",
+      revision: 0,
+      updatedAt: 0,
+      expenses: [],
+      receipts: [],
+    },
+    [[markup]],
+  );
+  expect(page).not.toContain("<img");
+  // The page title, the heading, the notes and the table cell.
+  expect(page.match(/&#60;img src=x onerror=&#34;/g)).toHaveLength(4);
 });

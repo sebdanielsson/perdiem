@@ -23,7 +23,6 @@ const MIGRATIONS = [
   CREATE TABLE profile (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     name TEXT NOT NULL,
-    email TEXT,
     report_days INTEGER,
     report_from TEXT NOT NULL DEFAULT 'start'
   );
@@ -122,10 +121,9 @@ export class UserStore extends DurableObject<Env> {
 
   async signIn(identity: Identity, tokenHash: string, expiresAt: number): Promise<void> {
     this.sql.exec(
-      `INSERT INTO profile (id, name, email) VALUES (1, ?, ?)
-       ON CONFLICT (id) DO UPDATE SET name = excluded.name, email = excluded.email`,
+      `INSERT INTO profile (id, name) VALUES (1, ?)
+       ON CONFLICT (id) DO UPDATE SET name = excluded.name`,
       identity.name,
-      identity.email,
     );
     this.sql.exec("INSERT INTO sessions VALUES (?, ?)", tokenHash, expiresAt);
     await this.scheduleCleanup(CLEANUP_INTERVAL);
@@ -133,7 +131,7 @@ export class UserStore extends DurableObject<Env> {
 
   session(tokenHash: string): Profile | null {
     const [profile] = this.sql.exec<Profile & Record<string, SqlStorageValue>>(
-      `SELECT name, email, report_days AS reportDays, report_from AS reportFrom
+      `SELECT name, report_days AS reportDays, report_from AS reportFrom
        FROM profile
        WHERE EXISTS (SELECT 1 FROM sessions WHERE token_hash = ? AND expires_at > ?)`,
       tokenHash,
@@ -369,10 +367,13 @@ export class UserStore extends DurableObject<Env> {
     this.sql.exec("INSERT OR REPLACE INTO feed VALUES (1, ?, ?, NULL)", tokenHash, mode);
   }
 
-  setFeedMode(mode: FeedMode): void {
-    this.sql.exec("UPDATE feed SET mode = ?", mode);
+  /** False if the feed is off. */
+  setFeedMode(mode: FeedMode): boolean {
+    const changed = this.rows("UPDATE feed SET mode = ? RETURNING 1", mode).length > 0;
+    if (!changed) return false;
     // Every event reads differently now, and calendars look for a new revision.
     this.sql.exec("UPDATE trips SET revision = revision + 1, updated_at = ?", Date.now());
+    return true;
   }
 
   disableFeed(): void {

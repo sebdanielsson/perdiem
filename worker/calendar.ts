@@ -12,7 +12,7 @@ export function calendar(trips: Trip[], appUrl: string, mode: FeedMode): string 
     "PRODID:-//perdiem//perdiem//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
-    "X-WR-CALNAME:Work trips",
+    `X-WR-CALNAME:${mode === "away" ? "Away" : "Work trips"}`,
     "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
     "X-PUBLISHED-TTL:PT1H",
     ...trips.flatMap((trip) => event(trip, appUrl, mode)),

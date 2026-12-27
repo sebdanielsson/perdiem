@@ -106,7 +106,6 @@ export interface TripDetail extends Trip {
 /** What the identity provider says about the user. */
 export interface Identity {
   name: string;
-  email: string | null;
 }
 
 export const REPORT_FROM = ["start", "end"] as const;

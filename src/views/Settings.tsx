@@ -43,6 +43,8 @@ function ReportLimit() {
   const saved = reportDays === profile.reportDays && from === profile.reportFrom;
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
+    // Not disabled: that would drop keyboard focus when saving.
+    if (saved) return;
     run(async () => api.updateSettings({ reportDays, reportFrom: from }).then(reload));
   };
   return (
@@ -69,7 +71,7 @@ function ReportLimit() {
         <Select value={from} options={REPORT_FROM_LABELS} onChange={setFrom} />
       </Field>
       <ErrorText>{error}</ErrorText>
-      <button type="submit" className="button" disabled={busy || saved}>
+      <button type="submit" className="button" aria-disabled={busy || saved}>
         {saved ? "Saved" : "Save"}
       </button>
     </form>
@@ -122,7 +124,7 @@ function CalendarFeed({ feed, reload }: { feed: FeedStatus; reload: () => Promis
           }}
         />
       </Field>
-      {url && (
+      {feed.enabled && url && (
         <div className="bg-tint space-y-3 rounded-md p-3">
           <p className="text-sm font-medium">Copy the link now. It is not shown again.</p>
           <code className="block text-xs break-all">{url}</code>

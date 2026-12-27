@@ -59,7 +59,7 @@ describe("calendar files", () => {
   it("say only when, in away mode", () => {
     const text = calendar([{ ...stored, notes: "secret" }], ORIGIN, "away");
     expect(text).toContain("SUMMARY:Away");
-    for (const word of ["Conference", "platforms", "Göteborg", "Hotel", "secret", "URL"]) {
+    for (const word of ["Work", "Conference", "platforms", "Göteborg", "Hotel", "secret", "URL"]) {
       expect(text).not.toContain(word);
     }
   });
@@ -118,6 +118,7 @@ describe("the calendar feed", () => {
     expect((await request(second)).status).toBe(200);
     await user.json("DELETE", "/api/feed");
     expect((await request(second)).status).toBe(404);
+    expect((await user.json("PATCH", "/api/feed", { mode: "away" })).status).toBe(404);
   });
 
   it("does not answer to made-up links", async () => {

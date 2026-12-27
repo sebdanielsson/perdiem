@@ -144,7 +144,7 @@ export const auth = new Hono<AppEnv>()
       client_id: found.client.client_id,
       redirect_uri: redirectUri(c.env),
       response_type: "code",
-      scope: "openid profile email",
+      scope: "openid profile",
       state: login.state,
       nonce: login.nonce,
       code_challenge: await oauth.calculatePKCECodeChallenge(login.verifier),
@@ -190,13 +190,12 @@ export const auth = new Hono<AppEnv>()
     if (!claims) return c.redirect("/?error=failed");
     await startSession(c, `${server.issuer} ${claims.sub}`, {
       name: text(claims.name) ?? text(claims.preferred_username) ?? "Traveller",
-      email: text(claims.email),
     });
     return c.redirect(login.returnTo);
   })
   .post("/dev", async (c) => {
     if (!devLoginEnabled(c.env)) return c.notFound();
-    await startSession(c, "dev test-user", { name: "Test Traveller", email: null });
+    await startSession(c, "dev test-user", { name: "Test Traveller" });
     return c.json({ ok: true });
   })
   .post("/logout", async (c) => {

@@ -18,7 +18,7 @@ docker run -d --name perdiem --restart unless-stopped \
   perdiem
 ```
 
-Put a reverse proxy with HTTPS in front of port 8787. perdiem sets its cookies as secure when `APP_URL` starts with `https:`. Leave paths under `/cal/` out of the proxy's access log: a calendar link is a password, and the path contains it.
+Put a reverse proxy with HTTPS in front of port 8787. perdiem sets its cookies as secure when `APP_URL` starts with `https:`. Let the proxy accept request bodies of at least 15 MB, the largest receipt: nginx stops at 1 MB unless you set `client_max_body_size 16m`. Leave paths under `/cal/` out of the proxy's access log: a calendar link is a password, and the path contains it.
 
 ## Back up
 
