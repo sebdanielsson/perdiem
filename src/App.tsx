@@ -32,7 +32,11 @@ export function App() {
         <Link href="/" className="text-lg font-semibold tracking-tight">
           perdiem
         </Link>
-        <Link href="/settings" className="text-muted flex min-h-11 items-center text-sm">
+        <Link
+          href="/settings"
+          aria-label={profile ? `${profile.name}, settings` : undefined}
+          className="text-muted flex min-h-11 items-center text-sm"
+        >
           {profile?.name ?? "Settings"}
         </Link>
       </header>

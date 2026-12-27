@@ -37,8 +37,16 @@ describe("amounts", () => {
   });
 });
 
-it("recognises HEIC photos from an iPhone", () => {
-  expect(detectType(new TextEncoder().encode("\0\0\0\x18ftypheic\0\0\0\0"))).toBe("image/heic");
+it.each([
+  ["\xff\xd8\xff\xe0", "image/jpeg"],
+  ["\x89PNG\r\n\x1a\n", "image/png"],
+  ["RIFF\x24\0\0\0WEBPVP8 ", "image/webp"],
+  ["RIFF\x24\0\0\0WAVEfmt ", null],
+  ["%PDF-1.7", "application/pdf"],
+  ["\0\0\0\x18ftypheic\0\0\0\0", "image/heic"],
+  ["\0\0\0\x18ftypisom\0\0\0\0", null],
+])("detects the type of %j", (header, type) => {
+  expect(detectType(Uint8Array.from(header, (byte) => byte.charCodeAt(0)))).toBe(type);
 });
 
 it("keeps spreadsheets from running text as a formula", () => {

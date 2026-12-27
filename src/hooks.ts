@@ -45,7 +45,9 @@ const toError = (thrown: unknown) => (thrown instanceof Error ? thrown : new Err
 type Loaded<T> = { data?: T; error?: Error };
 
 /** Loads on mount and on `reload`. `load` must be stable: pass a module function or a callback. */
-export function useLoad<T>(load: () => Promise<T>): Loaded<T> & { reload: () => Promise<void> } {
+export function useLoad<T>(
+  load: () => Promise<T>,
+): Loaded<T> & { reload: () => Promise<void>; replace: (data: T) => void } {
   const [state, setState] = useState<Loaded<T>>({});
   const latest = useRef(0);
   const reload = useCallback(async () => {
@@ -63,7 +65,12 @@ export function useLoad<T>(load: () => Promise<T>): Loaded<T> & { reload: () => 
   useEffect(() => {
     void reload();
   }, [reload]);
-  return { ...state, reload };
+  /** Shows what an action is known to have changed, without loading it again. */
+  const replace = useCallback((data: T) => {
+    latest.current += 1;
+    setState({ data });
+  }, []);
+  return { ...state, reload, replace };
 }
 
 /** Runs one action at a time and keeps its error for display. */

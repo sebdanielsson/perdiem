@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { MAX_RECEIPT_BYTES } from "../shared/model.ts";
 import { api } from "./api.ts";
 
 interface Uploads {
@@ -52,6 +53,8 @@ export async function uploadReceipts(
   for (const file of files) {
     let failures: string[] = [];
     try {
+      // The server checks too, but only after the phone has sent the file.
+      if (file.size > MAX_RECEIPT_BYTES) throw new Error("The file is over 15 MB");
       await api.uploadReceipt(trip, file, expense);
     } catch (problem) {
       failures = [`${file.name}: ${problem instanceof Error ? problem.message : "failed"}`];

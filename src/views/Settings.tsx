@@ -13,14 +13,14 @@ const MODES: Record<FeedMode, string> = {
 
 export function Settings() {
   useTitle("Settings");
-  const { data: feed, error, reload } = useLoad(api.feed);
+  const { data: feed, error, reload, replace } = useLoad(api.feed);
   const { busy, error: signOutError, run } = useAction();
   return (
     <div className="space-y-8">
       <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
       <ReportLimit />
       <ErrorText>{error?.message}</ErrorText>
-      {feed && <CalendarFeed feed={feed} reload={reload} />}
+      {feed && <CalendarFeed feed={feed} reload={reload} replace={replace} />}
       <button
         type="button"
         className="button"
@@ -78,22 +78,26 @@ function ReportLimit() {
   );
 }
 
-function CalendarFeed({ feed, reload }: { feed: FeedStatus; reload: () => Promise<void> }) {
-  const [mode, setMode] = useState(feed.mode);
-  // Changes with each action, so that it is right even if loading the status fails afterwards.
-  const [enabled, setEnabled] = useState(feed.enabled);
+interface CalendarFeedProps {
+  /** While the feed is off, `mode` is the choice for the next link. */
+  feed: FeedStatus;
+  reload: () => Promise<void>;
+  replace: (feed: FeedStatus) => void;
+}
+
+function CalendarFeed({ feed, reload, replace }: CalendarFeedProps) {
   const [url, setUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const { busy, error, run } = useAction();
 
   // The link is shown once, so take the user to it. Turning the feed off removes the button used.
-  const panel = useFocusOnChange<HTMLElement>(enabled && url);
+  const panel = useFocusOnChange<HTMLElement>(feed.enabled && url);
   const createLink = () =>
     run(async () => {
-      setUrl((await api.resetFeed(mode)).url);
-      setEnabled(true);
+      setUrl((await api.resetFeed(feed.mode)).url);
       setCopied(false);
-      await reload();
+      // With the mode that was sent: another one may have been picked in the meantime.
+      replace({ enabled: true, mode: feed.mode, lastFetchedAt: null });
     });
 
   return (
@@ -111,23 +115,28 @@ function CalendarFeed({ feed, reload }: { feed: FeedStatus; reload: () => Promis
       </div>
       <Field label="What the calendar shows">
         <Select
-          value={mode}
+          value={feed.mode}
           options={MODES}
-          onChange={(value) => {
-            if (!enabled) {
-              setMode(value);
+          onChange={(mode) => {
+            if (!feed.enabled) {
+              replace({ ...feed, mode });
               return;
             }
             // Shows the new mode only once the link really uses it.
             run(async () => {
-              await api.setFeedMode(value);
-              setMode(value);
-              await reload();
+              try {
+                await api.setFeedMode(mode);
+              } catch (problem) {
+                // The feed may have been turned off elsewhere.
+                await reload();
+                throw problem;
+              }
+              replace({ ...feed, mode });
             });
           }}
         />
       </Field>
-      {url && (
+      {feed.enabled && url && (
         <div className="bg-tint space-y-3 rounded-md p-3">
           <p className="text-sm font-medium">Copy the link now. It is not shown again.</p>
           <code className="block text-xs break-all">{url}</code>
@@ -148,7 +157,7 @@ function CalendarFeed({ feed, reload }: { feed: FeedStatus; reload: () => Promis
         </div>
       )}
       <ErrorText>{error}</ErrorText>
-      {enabled ? (
+      {feed.enabled ? (
         <>
           <p className="text-muted text-sm">
             {feed.lastFetchedAt !== null
@@ -175,8 +184,7 @@ function CalendarFeed({ feed, reload }: { feed: FeedStatus; reload: () => Promis
                 run(async () => {
                   await api.disableFeed();
                   setUrl(null);
-                  setEnabled(false);
-                  await reload();
+                  replace({ ...feed, enabled: false });
                 });
               }}
             >
