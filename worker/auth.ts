@@ -73,10 +73,14 @@ async function readSession(c: Context<AppEnv>) {
   const cookie = await getSignedCookie(c, secret(c.env), "session");
   if (typeof cookie !== "string") return null;
   const [id = "", token = ""] = cookie.split(".");
-  return {
-    user: exports.UserStore.get(exports.UserStore.idFromString(id)),
-    tokenHash: await sha256(token),
-  };
+  let user: DurableObjectStub<UserStore>;
+  try {
+    user = exports.UserStore.get(exports.UserStore.idFromString(id));
+  } catch {
+    // The cookie is from another installation with the same secret.
+    return null;
+  }
+  return { user, tokenHash: await sha256(token) };
 }
 
 export const requireUser = defineMiddleware<AppEnv>(async (c, next) => {

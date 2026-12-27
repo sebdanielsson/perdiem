@@ -14,4 +14,6 @@ export default defineConfig({
     cloudflare({ viteEnvironment: { name: "worker" } }),
   ],
   server: { port: 5173, strictPort: true },
+  // The port in APP_URL. On another one, sign-in and every change would be refused.
+  preview: { port: 5173, strictPort: true },
 });

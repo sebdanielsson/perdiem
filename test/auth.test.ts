@@ -1,4 +1,6 @@
+import { env } from "cloudflare:workers";
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
+import { generateSignedCookie } from "hono/cookie";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { safeReturnTo } from "../worker/auth.ts";
 import {
@@ -148,4 +150,14 @@ describe("sessions", () => {
       expect(response.status).toBe(403);
     }
   });
+});
+
+it("treats a session from another installation as signed out", async () => {
+  const value = `${"0".repeat(64)}.token`;
+  const cookie = await generateSignedCookie("session", value, env.SESSION_SECRET);
+  const headers = { Cookie: cookie.split(";")[0] ?? "", Origin: ORIGIN };
+  expect((await request("/api/me", { headers })).status).toBe(401);
+  const response = await request("/auth/logout", { method: "POST", headers });
+  expect(response.status).toBe(200);
+  expect(cookieOf(response, "session")).toBe("session=");
 });

@@ -8,7 +8,7 @@ import { useProfile } from "../profile.ts";
 
 const MODES: Record<FeedMode, string> = {
   full: "All but expenses and receipts",
-  away: "Only “Away” and the dates",
+  away: "Only “Away” with dates and times",
 };
 
 export function Settings() {
@@ -84,8 +84,10 @@ function CalendarFeed({ feed, reload }: { feed: FeedStatus; reload: () => Promis
   const [copied, setCopied] = useState(false);
   const { busy, error, run } = useAction();
 
+  // A new link means that the feed is on, even if loading its status failed afterwards.
+  const enabled = feed.enabled || url !== null;
   // The link is shown once, so take the user to it. Turning the feed off removes the button used.
-  const panel = useFocusOnChange<HTMLElement>(feed.enabled && url);
+  const panel = useFocusOnChange<HTMLElement>(enabled && url);
   const createLink = () =>
     run(async () => {
       setUrl((await api.resetFeed(mode)).url);
@@ -111,7 +113,7 @@ function CalendarFeed({ feed, reload }: { feed: FeedStatus; reload: () => Promis
           value={mode}
           options={MODES}
           onChange={(value) => {
-            if (!feed.enabled) {
+            if (!enabled) {
               setMode(value);
               return;
             }
@@ -124,7 +126,7 @@ function CalendarFeed({ feed, reload }: { feed: FeedStatus; reload: () => Promis
           }}
         />
       </Field>
-      {feed.enabled && url && (
+      {url && (
         <div className="bg-tint space-y-3 rounded-md p-3">
           <p className="text-sm font-medium">Copy the link now. It is not shown again.</p>
           <code className="block text-xs break-all">{url}</code>
@@ -145,7 +147,7 @@ function CalendarFeed({ feed, reload }: { feed: FeedStatus; reload: () => Promis
         </div>
       )}
       <ErrorText>{error}</ErrorText>
-      {feed.enabled ? (
+      {enabled ? (
         <>
           <p className="text-muted text-sm">
             {feed.lastFetchedAt !== null

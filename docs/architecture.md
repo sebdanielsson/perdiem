@@ -24,7 +24,7 @@ The Worker checks a file's first bytes, not its name, and accepts JPEG, PNG, Web
 
 The feed is off until you turn it on. Calendar apps cannot sign in, so the link itself is the password: 256 random bits, of which perdiem stores only a hash. You see the link once, and a new link replaces the old one.
 
-Whoever has the link can read the trips, including the calendar provider and apps with access to your calendar. The feed never contains amounts or receipts, and you can limit it to "Away" and the dates. Cloudflare's invocation logs are off, because they would contain the link.
+Whoever has the link can read the trips, including the calendar provider and apps with access to your calendar. The feed never contains amounts or receipts, and you can limit it to "Away" with the dates and times. Cloudflare's invocation logs are off, because they would contain the link.
 
 ## Money
 

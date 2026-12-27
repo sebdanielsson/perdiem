@@ -1,8 +1,8 @@
 import { defineConfig } from "oxfmt";
 
 export default defineConfig({
-  experimentalTailwindcss: {},
-  experimentalSortPackageJson: true,
+  sortTailwindcss: {},
+  sortPackageJson: true,
   printWidth: 100,
   ignorePatterns: [".claude/**", "CHANGELOG.md"],
 });
