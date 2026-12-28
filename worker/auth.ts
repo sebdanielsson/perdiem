@@ -5,7 +5,8 @@ import { defineMiddleware } from "hono/handler";
 import * as oauth from "oauth4webapi";
 import type { Identity, Profile } from "../shared/model.ts";
 import { randomToken, sha256 } from "./crypto.ts";
-import type { UserStore } from "./user-store.ts";
+import { downloadPicture } from "./picture.ts";
+import type { Picture, UserStore } from "./user-store.ts";
 
 const SESSION_SECONDS = 30 * 24 * 60 * 60;
 const LOGIN_SECONDS = 10 * 60;
@@ -52,11 +53,13 @@ async function startSession(
   c: Context<AppEnv>,
   account: string,
   identity: Identity,
+  picture: Picture | null,
 ): Promise<void> {
   const id = exports.UserStore.idFromName(account);
   const token = randomToken();
   await exports.UserStore.get(id).signIn(
     identity,
+    picture,
     await sha256(token),
     Date.now() + SESSION_SECONDS * 1000,
   );
@@ -196,14 +199,16 @@ export const auth = new Hono<AppEnv>()
       return c.redirect(failed(login.returnTo));
     }
     if (!claims) return c.redirect(failed(login.returnTo));
-    await startSession(c, `${server.issuer} ${claims.sub}`, {
-      name: text(claims.name) ?? text(claims.preferred_username) ?? "Traveller",
-    });
+    const name = text(claims.name) ?? text(claims.preferred_username) ?? "Traveller";
+    const identity = { name, firstName: text(claims.given_name) ?? name };
+    const picture = await downloadPicture(text(claims.picture), server.issuer);
+    await startSession(c, `${server.issuer} ${claims.sub}`, identity, picture);
     return c.redirect(login.returnTo);
   })
   .post("/dev", async (c) => {
     if (!devLoginEnabled(c.env)) return c.notFound();
-    await startSession(c, "dev test-user", { name: "Test Traveller" });
+    const identity = { name: "Test Traveller", firstName: "Test" };
+    await startSession(c, "dev test-user", identity, null);
     return c.json({ ok: true });
   })
   .post("/logout", async (c) => {

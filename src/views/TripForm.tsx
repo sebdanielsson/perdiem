@@ -1,6 +1,10 @@
-import { useState, type SubmitEvent } from "react";
+import { useId, useState, type SubmitEvent } from "react";
 import { FIRST_DATE, LAST_DATE, type TripInput } from "../../shared/model.ts";
-import { ErrorText, Field, Select } from "../components.tsx";
+import { ErrorText, InputField, SelectField } from "../components.tsx";
+import { Button } from "../components/ui/button.tsx";
+import { Checkbox } from "../components/ui/checkbox.tsx";
+import { Field, FieldGroup, FieldLabel } from "../components/ui/field.tsx";
+import { Textarea } from "../components/ui/textarea.tsx";
 import { useAction } from "../hooks.ts";
 import { today } from "../labels.ts";
 
@@ -39,6 +43,7 @@ export function TripForm({
   onSave: (trip: TripInput) => Promise<unknown>;
   onCancel: () => void;
 }) {
+  const id = useId();
   const [trip, setTrip] = useState(initial);
   const { busy, error, run } = useAction();
   const set = (change: Partial<TripInput>) => setTrip((current) => ({ ...current, ...change }));
@@ -48,28 +53,24 @@ export function TripForm({
     run(async () => onSave(trip));
   };
   return (
-    <form onSubmit={submit} className="space-y-4">
-      <Field label="Title">
-        <input
-          className="field"
+    <form onSubmit={submit}>
+      <FieldGroup>
+        <InputField
+          label="Title"
           required
           maxLength={120}
           value={trip.title}
           onChange={(event) => set({ title: event.target.value })}
         />
-      </Field>
-      <Field label="Destination">
-        <input
-          className="field"
+        <InputField
+          label="Destination"
           maxLength={200}
           value={trip.destination}
           onChange={(event) => set({ destination: event.target.value })}
         />
-      </Field>
-      <div className="grid grid-cols-2 gap-4">
-        <Field label="From">
-          <input
-            className="field"
+        <div className="grid grid-cols-2 gap-4">
+          <InputField
+            label="From"
             type="date"
             required
             min={FIRST_DATE}
@@ -83,10 +84,8 @@ export function TripForm({
               });
             }}
           />
-        </Field>
-        <Field label="To">
-          <input
-            className="field"
+          <InputField
+            label="To"
             type="date"
             required
             min={trip.startDate}
@@ -94,88 +93,79 @@ export function TripForm({
             value={trip.endDate}
             onChange={(event) => set({ endDate: event.target.value })}
           />
+        </div>
+        <Field orientation="horizontal">
+          <Checkbox
+            id={`${id}-all-day`}
+            checked={allDay}
+            onCheckedChange={(checked) =>
+              set(
+                checked === true
+                  ? { startTime: null, endTime: null }
+                  : { startTime: "08:00", endTime: "17:00" },
+              )
+            }
+          />
+          <FieldLabel htmlFor={`${id}-all-day`}>All day</FieldLabel>
         </Field>
-      </div>
-      <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
-        <input
-          type="checkbox"
-          className="accent-accent size-5"
-          checked={allDay}
-          onChange={(event) =>
-            set(
-              event.target.checked
-                ? { startTime: null, endTime: null }
-                : { startTime: "08:00", endTime: "17:00" },
-            )
-          }
-        />
-        All day
-      </label>
-      {!allDay && (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-          <Field label="Departure">
-            <input
-              className="field"
+        {!allDay && (
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <InputField
+              label="Departure"
               type="time"
               required
               value={trip.startTime ?? ""}
               onChange={(event) => set({ startTime: event.target.value })}
             />
-          </Field>
-          <Field label="Return">
-            <input
-              className="field"
+            <InputField
+              label="Return"
               type="time"
               required
               value={trip.endTime ?? ""}
               onChange={(event) => set({ endTime: event.target.value })}
             />
-          </Field>
-          <div className="col-span-2 sm:col-span-1">
-            <Field label="Time zone">
-              <Select
+            <div className="col-span-2 sm:col-span-1">
+              <SelectField
+                label="Time zone"
                 value={trip.timeZone}
                 options={{ [trip.timeZone]: trip.timeZone, ...TIME_ZONES }}
                 onChange={(timeZone) => set({ timeZone })}
               />
-            </Field>
+            </div>
           </div>
-        </div>
-      )}
-      <Field label="Purpose">
-        <input
-          className="field"
+        )}
+        <InputField
+          label="Purpose"
           maxLength={500}
           value={trip.purpose}
           onChange={(event) => set({ purpose: event.target.value })}
         />
-      </Field>
-      <Field label="Lodging">
-        <input
-          className="field"
+        <InputField
+          label="Lodging"
           maxLength={300}
           value={trip.lodging}
           onChange={(event) => set({ lodging: event.target.value })}
         />
-      </Field>
-      <Field label="Notes">
-        <textarea
-          className="field"
-          rows={4}
-          maxLength={5000}
-          value={trip.notes}
-          onChange={(event) => set({ notes: event.target.value })}
-        />
-      </Field>
-      <ErrorText>{error}</ErrorText>
-      <div className="flex gap-3">
-        <button type="submit" className="button button-primary" aria-disabled={busy}>
-          Save trip
-        </button>
-        <button type="button" className="button" disabled={busy} onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
+        <Field>
+          <FieldLabel htmlFor={`${id}-notes`}>Notes</FieldLabel>
+          <Textarea
+            id={`${id}-notes`}
+            className="min-h-24"
+            maxLength={5000}
+            value={trip.notes}
+            onChange={(event) => set({ notes: event.target.value })}
+          />
+        </Field>
+        <ErrorText>{error}</ErrorText>
+        <div className="flex gap-3">
+          <Button type="submit" size="lg" disabled={busy} focusableWhenDisabled>
+            Save trip
+          </Button>
+          <Button variant="outline" size="lg" disabled={busy} onClick={onCancel}>
+            Cancel
+          </Button>
+        </div>
+      </FieldGroup>
     </form>
   );
 }

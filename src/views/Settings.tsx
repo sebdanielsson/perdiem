@@ -1,11 +1,21 @@
 import { useState, type SubmitEvent } from "react";
 import type { FeedMode, FeedStatus } from "../../shared/model.ts";
 import { api } from "../api.ts";
-import { ErrorText, Field, Select } from "../components.tsx";
+import { ConfirmButton, ErrorText, InputField, SelectField } from "../components.tsx";
+import { Alert, AlertDescription, AlertTitle } from "../components/ui/alert.tsx";
+import { Button } from "../components/ui/button.tsx";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "../components/ui/card.tsx";
+import { FieldGroup } from "../components/ui/field.tsx";
 import { useAction, useFocusOnChange, useLoad, useTitle } from "../hooks.ts";
 import { REPORT_FROM_LABELS } from "../labels.ts";
 import { useProfile } from "../profile.ts";
-import { useUploads } from "../uploads.ts";
 
 const MODES: Record<FeedMode, string> = {
   full: "All but expenses and receipts",
@@ -15,26 +25,12 @@ const MODES: Record<FeedMode, string> = {
 export function Settings() {
   useTitle("Settings");
   const { data: feed, error, reload, replace } = useLoad(api.feed);
-  const { busy, error: signOutError, run } = useAction();
-  const uploading = useUploads().active > 0;
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
       <ReportLimit />
       <ErrorText>{error?.message}</ErrorText>
       {feed && <CalendarFeed feed={feed} reload={reload} replace={replace} />}
-      <button
-        type="button"
-        className="button"
-        // Without the session, the receipts that are still on their way would be refused.
-        aria-disabled={busy || uploading}
-        onClick={() => {
-          if (!uploading) run(async () => api.signOut().then(() => window.location.assign("/")));
-        }}
-      >
-        Sign out
-      </button>
-      <ErrorText>{signOutError}</ErrorText>
     </div>
   );
 }
@@ -53,32 +49,43 @@ function ReportLimit() {
     run(async () => api.updateSettings({ reportDays, reportFrom: from }).then(reload));
   };
   return (
-    <form onSubmit={submit} className="border-line bg-card space-y-4 rounded-lg border p-4">
-      <div>
-        <h2 className="text-lg font-semibold">Reporting deadline</h2>
-        <p className="text-muted mt-1 text-sm">
-          Your employer decides how soon you must report a trip’s expenses. Leave the days empty for
-          no deadline.
-        </p>
-      </div>
-      <Field label="Days">
-        <input
-          className="field"
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={3650}
-          value={days}
-          onChange={(event) => setDays(event.target.value)}
-        />
-      </Field>
-      <Field label="Counted from">
-        <Select value={from} options={REPORT_FROM_LABELS} onChange={setFrom} />
-      </Field>
-      <ErrorText>{error}</ErrorText>
-      <button type="submit" className="button" aria-disabled={busy || saved}>
-        {saved ? "Saved" : "Save"}
-      </button>
+    <form onSubmit={submit}>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Reporting deadline</h2>
+          </CardTitle>
+          <CardDescription>
+            Your employer decides how soon you must report a trip’s expenses. Leave the days empty
+            for no deadline.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <FieldGroup>
+            <InputField
+              label="Days"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={3650}
+              value={days}
+              onChange={(event) => setDays(event.target.value)}
+            />
+            <SelectField
+              label="Counted from"
+              value={from}
+              options={REPORT_FROM_LABELS}
+              onChange={setFrom}
+            />
+            <ErrorText>{error}</ErrorText>
+          </FieldGroup>
+        </CardContent>
+        <CardFooter>
+          <Button type="submit" size="lg" disabled={busy || saved} focusableWhenDisabled>
+            {saved ? "Saved" : "Save"}
+          </Button>
+        </CardFooter>
+      </Card>
     </form>
   );
 }
@@ -105,110 +112,119 @@ function CalendarFeed({ feed, reload, replace }: CalendarFeedProps) {
       replace({ enabled: true, mode: feed.mode, lastFetchedAt: null });
     });
 
+  const changeMode = (mode: FeedMode) => {
+    if (!feed.enabled) {
+      replace({ ...feed, mode });
+      return;
+    }
+    // Shows the new mode only once the link really uses it.
+    run(async () => {
+      try {
+        await api.setFeedMode(mode);
+      } catch (problem) {
+        // The feed may have been turned off elsewhere.
+        await reload();
+        throw problem;
+      }
+      replace({ ...feed, mode });
+    });
+  };
+
   return (
-    <section
-      ref={panel}
-      tabIndex={-1}
-      className="border-line bg-card space-y-4 rounded-lg border p-4 outline-none"
-    >
-      <div>
-        <h2 className="text-lg font-semibold">Calendar subscription</h2>
-        <p className="text-muted mt-1 text-sm">
-          Your trips in any calendar app, updated as they change. Anyone with the link can read
-          them, so treat it like a password.
-        </p>
-      </div>
-      <Field label="What the calendar shows">
-        <Select
-          value={feed.mode}
-          options={MODES}
-          onChange={(mode) => {
-            if (!feed.enabled) {
-              replace({ ...feed, mode });
-              return;
-            }
-            // Shows the new mode only once the link really uses it.
-            run(async () => {
-              try {
-                await api.setFeedMode(mode);
-              } catch (problem) {
-                // The feed may have been turned off elsewhere.
-                await reload();
-                throw problem;
-              }
-              replace({ ...feed, mode });
-            });
-          }}
-        />
-      </Field>
-      {feed.enabled && url && (
-        <div className="bg-tint space-y-3 rounded-md p-3">
-          <p className="text-sm font-medium">Copy the link now. It is not shown again.</p>
-          {/* No webcal: link, because an app may open that without encryption. */}
-          <p className="text-sm">Add it as a new subscription in your calendar app.</p>
-          <code className="block text-xs break-all">{url}</code>
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              className="button"
-              aria-disabled={busy}
-              onClick={() =>
-                run(async () => navigator.clipboard.writeText(url).then(() => setCopied(true)))
-              }
-            >
-              {copied ? "Copied" : "Copy link"}
-            </button>
-          </div>
-        </div>
-      )}
-      <ErrorText>{error}</ErrorText>
-      {feed.enabled ? (
-        <>
-          <p className="text-muted text-sm">
-            {feed.lastFetchedAt !== null
-              ? `Last read ${new Date(feed.lastFetchedAt).toLocaleString()}`
-              : "Not read by a calendar app yet"}
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              className="button"
-              aria-disabled={busy}
-              onClick={() => {
-                if (!busy && window.confirm("Make a new link? The current one stops working."))
-                  createLink();
-              }}
-            >
-              New link
-            </button>
-            <button
-              type="button"
-              className="button button-danger"
-              aria-disabled={busy}
-              onClick={() => {
-                if (busy || !window.confirm("Turn off? The current link stops working for good."))
-                  return;
-                run(async () => {
-                  await api.disableFeed();
-                  setUrl(null);
-                  replace({ ...feed, enabled: false });
-                });
-              }}
-            >
-              Turn off
-            </button>
-          </div>
-        </>
-      ) : (
-        <button
-          type="button"
-          className="button button-primary"
-          aria-disabled={busy}
-          onClick={createLink}
-        >
-          Turn on
-        </button>
-      )}
+    <section ref={panel} tabIndex={-1} className="outline-none">
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Calendar subscription</h2>
+          </CardTitle>
+          <CardDescription>
+            Your trips in any calendar app, updated as they change. Anyone with the link can read
+            them, so treat it like a password.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <FieldGroup>
+            <SelectField
+              label="What the calendar shows"
+              value={feed.mode}
+              options={MODES}
+              onChange={changeMode}
+            />
+            {feed.enabled && url && (
+              // Not an alert: a screen reader would read the whole link aloud at once.
+              <Alert role="note">
+                <AlertTitle>Copy the link now. It is not shown again.</AlertTitle>
+                <AlertDescription className="space-y-2">
+                  {/* No webcal: link, because an app may open that without encryption. */}
+                  <p>Add it as a new subscription in your calendar app.</p>
+                  <code className="text-foreground block break-all">{url}</code>
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    disabled={busy}
+                    focusableWhenDisabled
+                    onClick={() =>
+                      run(async () =>
+                        navigator.clipboard.writeText(url).then(() => setCopied(true)),
+                      )
+                    }
+                  >
+                    {copied ? "Copied" : "Copy link"}
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            )}
+            <ErrorText>{error}</ErrorText>
+            {feed.enabled && (
+              <p className="text-muted-foreground">
+                {feed.lastFetchedAt !== null
+                  ? `Last read ${new Date(feed.lastFetchedAt).toLocaleString()}`
+                  : "Not read by a calendar app yet"}
+              </p>
+            )}
+          </FieldGroup>
+        </CardContent>
+        <CardFooter className="flex-wrap gap-3">
+          {feed.enabled ? (
+            <>
+              <ConfirmButton
+                variant="outline"
+                size="lg"
+                disabled={busy}
+                focusableWhenDisabled
+                title="Make a new link?"
+                description="The current link stops working."
+                action="Make new link"
+                onConfirm={createLink}
+              >
+                New link
+              </ConfirmButton>
+              <ConfirmButton
+                variant="destructive"
+                size="lg"
+                disabled={busy}
+                focusableWhenDisabled
+                title="Turn off the calendar subscription?"
+                description="The current link stops working for good."
+                action="Turn off link"
+                onConfirm={() =>
+                  run(async () => {
+                    await api.disableFeed();
+                    setUrl(null);
+                    replace({ ...feed, enabled: false });
+                  })
+                }
+              >
+                Turn off
+              </ConfirmButton>
+            </>
+          ) : (
+            <Button size="lg" disabled={busy} focusableWhenDisabled onClick={createLink}>
+              Turn on
+            </Button>
+          )}
+        </CardFooter>
+      </Card>
     </section>
   );
 }

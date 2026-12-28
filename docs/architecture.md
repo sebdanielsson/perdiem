@@ -1,12 +1,12 @@
 # How it works
 
-| Part                                | Where                                                                                       |
-| ----------------------------------- | ------------------------------------------------------------------------------------------- |
-| Web app                             | React code in `src/`, run by TanStack Redact, a smaller runtime, and served as static files |
-| API, sign-in and calendar feed      | Hono in `worker/`, one Worker                                                               |
-| Trips, expenses, sessions           | `UserStore`, one SQLite Durable Object per user                                             |
-| Receipts                            | A private R2 bucket                                                                         |
-| Types and rules that both sides use | `shared/`                                                                                   |
+| Part                                | Where                                                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Web app                             | React code in `src/` with shadcn components, run by TanStack Redact, a smaller runtime, and served as static files |
+| API, sign-in and calendar feed      | Hono in `worker/`, one Worker                                                                                      |
+| Trips, expenses, sessions           | `UserStore`, one SQLite Durable Object per user                                                                    |
+| Receipts                            | A private R2 bucket                                                                                                |
+| Types and rules that both sides use | `shared/`                                                                                                          |
 
 There is no shared database. The user's issuer and subject from the identity provider name the user's Durable Object, so a request can only reach the data of the user who sent it.
 
@@ -15,6 +15,8 @@ There is no shared database. The user's issuer and subject from the identity pro
 perdiem uses the authorization code flow with PKCE, state and nonce. The session is a signed cookie that holds a random token. The user's Durable Object stores only the token's hash, so signing out ends the session on the server too.
 
 Requests that change something must come from the app's own origin.
+
+At each sign-in, perdiem stores the user's name, first name and picture from the provider. It keeps its own copy of the picture, up to 1 MB, so the browser never contacts another server.
 
 ## Receipts
 

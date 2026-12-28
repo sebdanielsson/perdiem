@@ -72,6 +72,14 @@ export function reportDeadline(
   return { text: `Report by ${date} (${days})`, urgent: left <= 14 };
 }
 
+/** The first letters of the first and last word of a name. */
+export function initials(name: string): string {
+  const words = name.split(/\s+/).filter(Boolean);
+  return [...new Set([words.at(0), words.at(-1)])]
+    .map((word) => Array.from(word ?? "")[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
 export function sumByCurrency(totals: Total[]): string {
   const sums = new Map<string, number>();
   for (const { currency, amount } of totals) {

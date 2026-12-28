@@ -77,6 +77,11 @@ const MIGRATIONS = [
   -- its way there waits until its upload must have ended.
   CREATE TABLE doomed_files (key TEXT PRIMARY KEY, delete_at INTEGER NOT NULL);
   `,
+  `
+  ALTER TABLE profile ADD COLUMN first_name TEXT;
+  ALTER TABLE profile ADD COLUMN picture BLOB;
+  ALTER TABLE profile ADD COLUMN picture_type TEXT;
+  `,
 ];
 
 const TRIP = `id, title, purpose, destination, lodging, notes, start_date AS startDate,
@@ -88,6 +93,11 @@ const RECEIPT = `id, expense_id AS expenseId, filename, content_type AS contentT
 const MINUTE = 60_000;
 const UPLOAD_LIMIT = 60 * MINUTE;
 const CLEANUP_INTERVAL = 24 * 60 * MINUTE;
+
+export interface Picture {
+  data: ArrayBuffer;
+  contentType: string;
+}
 
 export type NewReceipt = Pick<Receipt, "expenseId" | "filename" | "contentType" | "size">;
 export type StartedUpload =
@@ -120,25 +130,45 @@ export class UserStore extends DurableObject<Env> {
 
   // Sessions
 
-  async signIn(identity: Identity, tokenHash: string, expiresAt: number): Promise<void> {
+  async signIn(
+    identity: Identity,
+    picture: Picture | null,
+    tokenHash: string,
+    expiresAt: number,
+  ): Promise<void> {
     this.sql.exec(
-      `INSERT INTO profile (id, name) VALUES (1, ?)
-       ON CONFLICT (id) DO UPDATE SET name = excluded.name`,
+      `INSERT INTO profile (id, name, first_name, picture, picture_type) VALUES (1, ?, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET name = excluded.name, first_name = excluded.first_name,
+         picture = excluded.picture, picture_type = excluded.picture_type`,
       identity.name,
+      identity.firstName,
+      picture?.data ?? null,
+      picture?.contentType ?? null,
     );
     this.sql.exec("INSERT INTO sessions VALUES (?, ?)", tokenHash, expiresAt);
     await this.scheduleCleanup(CLEANUP_INTERVAL);
   }
 
   session(tokenHash: string): Profile | null {
-    const [profile] = this.sql.exec<Profile & Record<string, SqlStorageValue>>(
-      `SELECT name, report_days AS reportDays, report_from AS reportFrom
+    const [profile] = this.sql.exec<
+      Omit<Profile, "hasPicture"> & { hasPicture: number } & Record<string, SqlStorageValue>
+    >(
+      // Users from before the first name was stored have none until they sign in again.
+      `SELECT name, COALESCE(first_name, name) AS firstName, picture IS NOT NULL AS hasPicture,
+         report_days AS reportDays, report_from AS reportFrom
        FROM profile
        WHERE EXISTS (SELECT 1 FROM sessions WHERE token_hash = ? AND expires_at > ?)`,
       tokenHash,
       Date.now(),
     );
-    return profile ?? null;
+    return profile ? { ...profile, hasPicture: profile.hasPicture === 1 } : null;
+  }
+
+  picture(): Picture | null {
+    const [picture] = this.sql.exec<{ data: ArrayBuffer; contentType: string }>(
+      `SELECT picture AS data, picture_type AS contentType FROM profile WHERE picture IS NOT NULL`,
+    );
+    return picture ?? null;
   }
 
   signOut(tokenHash: string): void {

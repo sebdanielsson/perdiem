@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { redact } from "@tanstack/redact/vite";
@@ -13,6 +14,7 @@ export default defineConfig({
     tailwindcss(),
     cloudflare({ viteEnvironment: { name: "worker" } }),
   ],
+  resolve: { alias: { "@": fileURLToPath(import.meta.resolve("./src")) } },
   server: { port: 5173, strictPort: true },
   // The port in APP_URL. On another one, sign-in and every change would be refused.
   preview: { port: 5173, strictPort: true },

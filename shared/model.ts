@@ -106,6 +106,7 @@ export interface TripDetail extends Trip {
 /** What the identity provider says about the user. */
 export interface Identity {
   name: string;
+  firstName: string;
 }
 
 export const REPORT_FROM = ["start", "end"] as const;
@@ -118,7 +119,9 @@ export interface Settings {
   reportFrom: ReportFrom;
 }
 
-export interface Profile extends Identity, Settings {}
+export interface Profile extends Identity, Settings {
+  hasPicture: boolean;
+}
 
 export interface FeedStatus {
   enabled: boolean;

@@ -1,5 +1,7 @@
 import { api } from "../api.ts";
 import { ErrorText } from "../components.tsx";
+import { Button } from "../components/ui/button.tsx";
+import { Logo } from "../Header.tsx";
 import { useAction, useLoad, useTitle } from "../hooks.ts";
 
 const ERRORS: Record<string, string> = {
@@ -15,21 +17,26 @@ export function SignIn() {
   const returnTo = encodeURIComponent(window.location.pathname);
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-4 px-6">
-      <h1 className="text-3xl font-semibold tracking-tight">perdiem</h1>
-      <p className="text-muted">Work trips, expenses and receipts in one place.</p>
+      <h1>
+        <Logo />
+      </h1>
+      <p className="text-muted-foreground text-sm">
+        Work trips, expenses and receipts in one place.
+      </p>
       <ErrorText>{error ?? problem}</ErrorText>
-      <a href={`/auth/login?returnTo=${returnTo}`} className="button button-primary">
+      <Button size="lg" render={<a href={`/auth/login?returnTo=${returnTo}`} />}>
         Sign in
-      </a>
+      </Button>
       {config?.devLogin && (
-        <button
-          type="button"
-          className="button"
-          aria-disabled={busy}
+        <Button
+          variant="outline"
+          size="lg"
+          disabled={busy}
+          focusableWhenDisabled
           onClick={() => run(async () => api.devSignIn().then(() => window.location.reload()))}
         >
           Continue as test user
-        </button>
+        </Button>
       )}
     </main>
   );

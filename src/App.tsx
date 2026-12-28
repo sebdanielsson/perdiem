@@ -1,6 +1,9 @@
 import { useEffect, useRef } from "react";
 import { api, ApiError, session } from "./api.ts";
-import { ErrorText, Link } from "./components.tsx";
+import { ErrorText } from "./components.tsx";
+import { Alert, AlertAction, AlertDescription } from "./components/ui/alert.tsx";
+import { Button } from "./components/ui/button.tsx";
+import { Header } from "./Header.tsx";
 import { useFocusOnChange, useLoad, usePath, useTitle } from "./hooks.ts";
 import { ProfileContext } from "./profile.ts";
 import { dismissFailures, useUploads } from "./uploads.ts";
@@ -28,18 +31,7 @@ export function App() {
   }
   return (
     <div className="mx-auto max-w-3xl px-4 pb-16">
-      <header className="flex items-center justify-between py-4">
-        <Link href="/" className="text-lg font-semibold tracking-tight">
-          perdiem
-        </Link>
-        <Link
-          href="/settings"
-          aria-label={profile ? `${profile.name}, settings` : undefined}
-          className="text-muted flex min-h-11 items-center text-sm"
-        >
-          {profile?.name ?? "Settings"}
-        </Link>
-      </header>
+      <Header profile={profile} />
       <UploadStatus />
       <ErrorText>{error?.message}</ErrorText>
       {profile && (
@@ -55,24 +47,28 @@ function UploadStatus() {
   const { active, failures } = useUploads();
   const status = useRef<HTMLDivElement>(null);
   return (
-    <div ref={status} tabIndex={-1} className="bg-page sticky top-0 z-10 outline-none">
-      <output className="text-muted block text-sm">{active > 0 && "Uploading receipts…"}</output>
+    <div ref={status} tabIndex={-1} className="bg-background sticky top-0 z-10 outline-none">
+      <output className="text-muted-foreground block text-sm">
+        {active > 0 && "Uploading receipts…"}
+      </output>
       {failures.length > 0 && (
-        <div className="border-danger mb-4 flex items-center gap-3 rounded-lg border p-3">
-          <div className="min-w-0 grow break-words">
-            <ErrorText>{`These receipts were not saved. ${failures.join(". ")}`}</ErrorText>
-          </div>
-          <button
-            type="button"
-            className="button shrink-0"
-            onClick={() => {
-              dismissFailures();
-              status.current?.focus({ preventScroll: true });
-            }}
-          >
-            Dismiss
-          </button>
-        </div>
+        <Alert variant="destructive" className="mb-4">
+          <AlertDescription className="wrap-anywhere">
+            {`These receipts were not saved. ${failures.join(". ")}`}
+          </AlertDescription>
+          <AlertAction>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                dismissFailures();
+                status.current?.focus({ preventScroll: true });
+              }}
+            >
+              Dismiss
+            </Button>
+          </AlertAction>
+        </Alert>
       )}
     </div>
   );
