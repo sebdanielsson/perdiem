@@ -121,6 +121,11 @@
 }
 
 /* The preset is made for a mouse. Fingers need 44px, and iOS zooms in on fields below 16px. */
+/* iOS gives its own date and time fields a fixed width without the padding, so they overflow. */
+input:is([type="date"], [type="time"]) {
+  appearance: none;
+}
+
 @media (pointer: coarse) {
   :root {
     --text-xs: 0.875rem;
