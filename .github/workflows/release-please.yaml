@@ -1,0 +1,26 @@
+---
+name: Release Please
+
+on:
+  push:
+    branches:
+      - main
+
+permissions: {}
+
+# Maintains a release PR that bumps the version and CHANGELOG.md from conventional commits.
+# Merging it tags the commit and creates the GitHub release.
+jobs:
+  release-please:
+    name: Release Please
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Run Release Please
+        uses: googleapis/release-please-action@v5.0.4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}

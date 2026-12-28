@@ -1,0 +1,11 @@
+# Copy to .dev.vars and fill in.
+APP_URL=http://localhost:5173
+
+# Signs cookies. Generate with: openssl rand -hex 32
+SESSION_SECRET=replace-me
+
+# Any OpenID Connect provider. The redirect URL is <APP_URL>/auth/callback.
+# The test user works without one, as long as these are not empty.
+OIDC_ISSUER=https://id.example.com
+OIDC_CLIENT_ID=perdiem
+OIDC_CLIENT_SECRET=replace-me-too

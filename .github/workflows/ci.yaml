@@ -1,0 +1,63 @@
+---
+name: CI
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      # Installs the versions pinned in mise.toml, the same ones used locally.
+      - name: Setup tools
+        uses: jdx/mise-action@v5.7.1
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check formatting, lint, types and tests
+        run: pnpm check
+
+      - name: Build
+        run: pnpm build
+
+  image:
+    name: Container image
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Build image
+        run: docker build -t perdiem .
+
+      # Serves the app and the API, which needs the Worker, its settings and static files.
+      - name: Start image
+        run: |
+          docker run -d --name perdiem --read-only -v perdiem-data:/data -p 8787:8787 \
+            -e APP_URL=http://localhost:8787 -e SESSION_SECRET="$(openssl rand -hex 32)" \
+            -e OIDC_ISSUER=https://id.example.com -e OIDC_CLIENT_ID=ci -e OIDC_CLIENT_SECRET=ci perdiem
+          curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 1 \
+            http://localhost:8787/api/config | grep '"devLogin":false'
+          curl --fail --silent --show-error http://localhost:8787/ | grep '<div id="root">'
+
+      - name: Show logs
+        if: failure()
+        run: docker logs perdiem

@@ -1,0 +1,14 @@
+# One day, like minimumReleaseAge in the shared Renovate config. With a longer wait here, pnpm would
+# refuse the updates that Renovate opens.
+minimumReleaseAge: 1440
+
+allowBuilds:
+  esbuild: true
+  sharp: true
+  workerd: true
+
+verifyDepsBeforeRun: false
+
+# Redact pins this peer for its Vinext integration, which perdiem does not use.
+overrides:
+  "@tanstack/redact>@cloudflare/vite-plugin:peer": "2"
