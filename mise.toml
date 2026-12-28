@@ -1,5 +1,6 @@
 # Tool versions for local development and CI (jdx/mise-action reads this file).
 # Renovate keeps them current.
+# Workers Builds does not read this file: there, pnpm follows devEngines in package.json.
 [tools]
 node = "26.15.1"
 "npm:pnpm" = "12.31.0"
