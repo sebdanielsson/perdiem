@@ -64,7 +64,7 @@ Both count days from the end of the trip. Only receipts of paid-out trips are de
 | Deploy command | `pnpm exec cf deploy --prebuilt` |
 | Preview builds | Off                              |
 
-Add `PERDIEM_DOMAIN`, and the receipt limits if you use them, as build variables. The Worker keeps its secrets, so deploy once by hand first. The Node.js and pnpm versions come from `.node-version` and `package.json`.
+Add `PERDIEM_DOMAIN`, and the receipt limits if you use them, as build variables. The Worker keeps its secrets, so deploy once by hand first. The Node.js and pnpm versions come from `devEngines` in `package.json`.
 
 ## Free plan
 
