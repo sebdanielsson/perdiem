@@ -4,6 +4,7 @@ import type {
   FeedStatus,
   Settings,
   Status,
+  StorageUse,
   Profile,
   TripDetail,
   TripInput,
@@ -44,6 +45,9 @@ export const api = {
   config: async () => call<{ devLogin: boolean }>("GET", "/api/config"),
   me: async () => call<Profile>("GET", "/api/me"),
   updateSettings: async (settings: Settings) => send("PUT", "/api/settings", settings),
+  setReceiptDays: async (receiptDays: number | null) =>
+    send("PUT", "/api/receipt-cleanup", { receiptDays }),
+  storage: async () => call<StorageUse>("GET", "/api/storage"),
   devSignIn: async () => call("POST", "/auth/dev"),
   signOut: async () => call("POST", "/auth/logout"),
 

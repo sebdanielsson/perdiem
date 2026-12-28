@@ -11,7 +11,7 @@ import {
   type TripDetail,
 } from "../../shared/model.ts";
 import { api } from "../api.ts";
-import { ConfirmButton, DeadlineText, ErrorText, Link } from "../components.tsx";
+import { ConfirmButton, DeadlineText, ErrorText, Link, ReceiptText } from "../components.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { FieldLegend, FieldSet } from "../components/ui/field.tsx";
 import { Item, ItemActions, ItemContent, ItemTitle } from "../components/ui/item.tsx";
@@ -153,6 +153,7 @@ function Reporting({ trip, reload }: SectionProps) {
         ))}
       </ToggleGroup>
       <DeadlineText trip={trip} />
+      <ReceiptText trip={trip} hasReceipts={trip.receipts.length > 0} />
       <ErrorText>{error}</ErrorText>
     </FieldSet>
   );

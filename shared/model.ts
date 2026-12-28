@@ -39,6 +39,9 @@ export const MAX_RECEIPT_BYTES = 15 * 1024 * 1024;
 export const FIRST_DATE = "2000-01-01";
 export const LAST_DATE = "2099-12-31";
 
+export const MAX_DAYS = 3650;
+export const RECEIPT_WARNING_DAYS = 30;
+
 export const MAX_USER_BYTES = 1024 * 1024 * 1024;
 
 export interface TripInput {
@@ -62,6 +65,10 @@ export interface Trip extends TripInput {
   /** Goes up with each change, so that calendars pick it up. */
   revision: number;
   updatedAt: number;
+  /** YYYY-MM-DD, the last day the receipts are kept. Set RECEIPT_WARNING_DAYS ahead or more. */
+  receiptsKeptUntil: string | null;
+  /** When receipts were last deleted automatically. */
+  receiptsDeletedOn: string | null;
 }
 
 export interface ExpenseInput {
@@ -119,14 +126,33 @@ export interface Settings {
   reportFrom: ReportFrom;
 }
 
-export interface Profile extends Identity, Settings {
+/** How long the receipts of paid-out trips are kept after the trip, in days. */
+export interface ReceiptCleanup {
+  /** The user's choice, or null to keep them. */
+  receiptDays: number | null;
+  /** The administrator's limit, or null for none. */
+  maxReceiptDays: number | null;
+}
+
+export interface Profile extends Identity, Settings, ReceiptCleanup {
   hasPicture: boolean;
+}
+
+export interface StorageUse {
+  used: number;
+  limit: number;
 }
 
 export interface FeedStatus {
   enabled: boolean;
   mode: FeedMode;
   lastFetchedAt: number | null;
+}
+
+/** The shorter of the user's choice and the administrator's limit, or null to keep receipts. */
+export function receiptLimit({ receiptDays, maxReceiptDays }: ReceiptCleanup): number | null {
+  const days = Math.min(receiptDays ?? Infinity, maxReceiptDays ?? Infinity);
+  return days === Infinity ? null : days;
 }
 
 /** Reads "1 234,50" or "1234.5" as minor units, or null if it is not an amount. */

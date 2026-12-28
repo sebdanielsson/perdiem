@@ -12,7 +12,7 @@ Track work trips, expenses and receipts. One Cloudflare Worker that fits in the 
 - **Trips** with dates, purpose, lodging, notes and a mark for not reported, reported or paid out.
 - **Reporting deadline**: set how many days your employer gives you, from the first or the last day of the trip, and see how many are left for each trip.
 - **Expenses** in any currency, with VAT, a category, and whether you or the company paid.
-- **Receipts** as photos or PDFs, kept exactly as you uploaded them.
+- **Receipts** as photos or PDFs, kept exactly as you uploaded them. They can be deleted automatically a set time after a paid-out trip.
 - **Export** a trip as a zip with a printable summary, a CSV file and every receipt.
 - **Calendar**: subscribe to your trips from any calendar app, or add one trip as an event. Amounts and receipts never leave the app.
 - **Single sign-on** with your own OpenID Connect provider. There are no passwords to store.

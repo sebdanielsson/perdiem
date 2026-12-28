@@ -9,6 +9,8 @@ const stored: Trip = {
   id: "id-1",
   revision: 3,
   updatedAt: Date.UTC(2026, 0, 2, 3, 4, 5),
+  receiptsKeptUntil: null,
+  receiptsDeletedOn: null,
 };
 const unfold = (text: string) => text.replaceAll("\r\n ", "").split("\r\n");
 

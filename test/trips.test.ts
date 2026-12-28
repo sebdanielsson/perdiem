@@ -1,6 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
+import { addDays } from "../shared/dates.ts";
 import { MAX_USER_BYTES, type TripDetail, type TripSummary } from "../shared/model.ts";
 import { expense, PNG, receiptFiles, signIn, store, trip, type Client } from "./helpers.ts";
 
@@ -292,4 +293,139 @@ it.each([
   const response = await user.send("POST", "/api/trips", body);
   expect(response.status).toBe(400);
   expect(await response.json()).toEqual({ error });
+});
+
+const daysAgo = (count: number) => addDays(new Date().toISOString().slice(0, 10), -count);
+
+async function setUp(subject: string, endedDaysAgo: number, status = "paid_out") {
+  const user = await signIn(subject);
+  const date = daysAgo(endedDaysAgo);
+  const id = await user.create("/api/trips", { ...trip, startDate: date, endDate: date });
+  await user.create(`/api/trips/${id}/expenses`, expense);
+  await user.send("POST", `/api/trips/${id}/receipts?filename=a.png`, PNG);
+  await user.json("PUT", `/api/trips/${id}/status`, { status });
+  return { user, id, stub: store(subject) };
+}
+
+const limit = async (user: Client, receiptDays: number | null) =>
+  (await user.json("PUT", "/api/receipt-cleanup", { receiptDays })).status;
+
+const configure = async (subject: string, settings: Partial<Env>) =>
+  runInDurableObject(store(subject), (instance) => {
+    Object.defineProperty(instance, "env", { value: { ...instance["env"], ...settings } });
+  });
+
+const setDate = async (subject: string, date: string) =>
+  runInDurableObject(store(subject), (_, state) => {
+    state.storage.sql.exec("UPDATE trips SET receipts_kept_until = ?", date);
+  });
+
+describe("receipt cleanup", () => {
+  it("warns 30 days ahead, then deletes the receipts and keeps the trip", async () => {
+    const { user, id, stub } = await setUp("cleaned", 400);
+    expect((await detail(user, id)).receiptsKeptUntil).toBeNull();
+    expect(await limit(user, 365)).toBe(200);
+    expect((await detail(user, id)).receiptsKeptUntil).toBe(daysAgo(-30));
+    await runDurableObjectAlarm(stub);
+    expect((await detail(user, id)).receipts).toHaveLength(1);
+
+    const [receipt] = (await detail(user, id)).receipts;
+    await setDate("cleaned", daysAgo(0));
+    await runDurableObjectAlarm(stub);
+    expect((await detail(user, id)).receipts).toHaveLength(1);
+    await setDate("cleaned", daysAgo(1));
+    await runDurableObjectAlarm(stub);
+    const after = await detail(user, id);
+    expect(after).toMatchObject({
+      receipts: [],
+      receiptsKeptUntil: null,
+      receiptsDeletedOn: daysAgo(0),
+    });
+    expect(after.expenses).toHaveLength(1);
+    expect((await receiptFiles()).some((key) => key.endsWith(receipt?.id ?? ""))).toBe(false);
+    expect(await (await user.get("/api/storage")).json()).toEqual({
+      used: 0,
+      limit: MAX_USER_BYTES,
+    });
+  });
+
+  it("shows the date only when it is near, and moves it with the trip and the limit", async () => {
+    const { user, id } = await setUp("planner", 340);
+    await limit(user, 365);
+    expect((await detail(user, id)).receiptsKeptUntil).toBe(daysAgo(-30));
+    await limit(user, 500);
+    expect((await detail(user, id)).receiptsKeptUntil).toBeNull();
+    await limit(user, 365);
+    await user.json("PUT", `/api/trips/${id}/status`, { status: "reported" });
+    expect((await detail(user, id)).receiptsKeptUntil).toBeNull();
+    await user.json("PUT", `/api/trips/${id}/status`, { status: "paid_out" });
+    await limit(user, null);
+    expect((await detail(user, id)).receiptsKeptUntil).toBeNull();
+  });
+
+  it("moves the date when the trip's dates change", async () => {
+    const { user, id } = await setUp("moved", 400);
+    await limit(user, 365);
+    await setDate("moved", daysAgo(-5));
+    const end = async (date: string) => {
+      await user.json("PUT", `/api/trips/${id}`, { ...trip, startDate: date, endDate: date });
+      return (await detail(user, id)).receiptsKeptUntil;
+    };
+    expect(await end(daysAgo(390))).toBe(daysAgo(-5));
+    expect(await end(daysAgo(345))).toBe(daysAgo(-20));
+    expect(await end(daysAgo(300))).toBeNull();
+  });
+
+  it("does not delete on the planned date when the trip is no longer paid out", async () => {
+    const { user, id, stub } = await setUp("reopened", 400);
+    await limit(user, 365);
+    await user.json("PUT", `/api/trips/${id}/status`, { status: "reported" });
+    await setDate("reopened", daysAgo(1));
+    await runDurableObjectAlarm(stub);
+    expect((await detail(user, id)).receipts).toHaveLength(1);
+  });
+
+  it("gives a receipt added late the full warning", async () => {
+    const { user, id } = await setUp("late", 400);
+    await limit(user, 365);
+    await setDate("late", daysAgo(-1));
+    await user.send("POST", `/api/trips/${id}/receipts?filename=b.png`, PNG);
+    expect((await detail(user, id)).receiptsKeptUntil).toBe(daysAgo(-30));
+  });
+
+  it("follows the administrator's maximum, but never deletes before the trip is paid out", async () => {
+    const { user, id, stub } = await setUp("limited", 400, "reported");
+    await configure("limited", { RECEIPT_DAYS_MAX: "365" });
+    expect(await (await user.get("/api/me")).json()).toMatchObject({
+      receiptDays: null,
+      maxReceiptDays: 365,
+    });
+    expect(await limit(user, 366)).toBe(400);
+    expect(await limit(user, 0)).toBe(400);
+    expect(await limit(user, 100)).toBe(200);
+    expect(await limit(user, null)).toBe(200);
+    await runDurableObjectAlarm(stub);
+    expect((await detail(user, id)).receiptsKeptUntil).toBeNull();
+    await user.json("PUT", `/api/trips/${id}/status`, { status: "paid_out" });
+    expect((await detail(user, id)).receiptsKeptUntil).toBe(daysAgo(-30));
+  });
+
+  it("gives the default to new users only", async () => {
+    const old = await signIn("old-user");
+    await configure("old-user", { RECEIPT_DAYS_DEFAULT: "365" });
+    await signIn("old-user");
+    expect(await (await old.get("/api/me")).json()).toMatchObject({ receiptDays: null });
+    await configure("new-user", { RECEIPT_DAYS_DEFAULT: "365" });
+    const fresh = await signIn("new-user");
+    expect(await (await fresh.get("/api/me")).json()).toMatchObject({ receiptDays: 365 });
+  });
+
+  it("keeps running for a user who no longer signs in", async () => {
+    const { stub } = await setUp("gone", 10);
+    await runInDurableObject(stub, async (_, state) => {
+      state.storage.sql.exec("UPDATE sessions SET expires_at = 0");
+    });
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+  });
 });

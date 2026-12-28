@@ -42,9 +42,20 @@ Later deployments keep the settings, but not the domain: `PERDIEM_DOMAIN=perdiem
 
 `APP_URL` has to match the address in the browser. Changing `SESSION_SECRET` signs everyone out.
 
+### Limit how long receipts are kept
+
+By default, receipts stay until a user deletes them or sets a limit under **Settings**. Two optional variables, set like `PERDIEM_DOMAIN` on every deployment, change that:
+
+| Variable                       | Effect                                                                      |
+| ------------------------------ | --------------------------------------------------------------------------- |
+| `PERDIEM_RECEIPT_DAYS_DEFAULT` | The limit that new users start with. They can change or remove it.          |
+| `PERDIEM_RECEIPT_DAYS_MAX`     | The longest limit for everyone, existing users too. They can only go lower. |
+
+Both count days from the end of the trip. Only receipts of paid-out trips are deleted, and each trip shows the date at least 30 days ahead. A deployment without `PERDIEM_RECEIPT_DAYS_MAX` removes the maximum. After an upgrade from 0.1.0, users who had already signed out are covered from their next sign-in. Check how long your employer and the law require receipts to be kept before you set either.
+
 ## Deploy on push
 
-[Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) can deploy from GitHub. Connect the repository to the Worker, and set the build command to `pnpm build` and the deploy command to `pnpm exec cf deploy --prebuilt`. If you use your own domain, add `PERDIEM_DOMAIN` as a build variable.
+[Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) can deploy from GitHub. Connect the repository to the Worker, and set the build command to `pnpm build` and the deploy command to `pnpm exec cf deploy --prebuilt`. If you use your own domain, add `PERDIEM_DOMAIN` as a build variable. Do the same with the receipt limits.
 
 ## Free plan
 

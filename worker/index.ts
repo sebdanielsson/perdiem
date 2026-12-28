@@ -7,7 +7,14 @@ import { auth, devLoginEnabled, requireUser, sameOrigin, type AppEnv } from "./a
 import { calendar } from "./calendar.ts";
 import { randomToken, sha256 } from "./crypto.ts";
 import { cleanFilename, contentDisposition, detectType } from "./receipts.ts";
-import { expenseInput, feedInput, settingsInput, statusInput, tripInput } from "./validation.ts";
+import {
+  expenseInput,
+  feedInput,
+  receiptCleanupInput,
+  settingsInput,
+  statusInput,
+  tripInput,
+} from "./validation.ts";
 
 export { UserStore } from "./user-store.ts";
 
@@ -49,6 +56,16 @@ const api = new Hono<AppEnv>()
     await c.var.user.updateSettings(await body(c, settingsInput));
     return c.json({ ok: true });
   })
+  .put("/receipt-cleanup", async (c) => {
+    const { receiptDays } = await body(c, receiptCleanupInput);
+    const max = c.var.profile.maxReceiptDays;
+    if (max !== null && receiptDays !== null && receiptDays > max) {
+      return c.json({ error: `Your administrator allows at most ${max} days` }, 400);
+    }
+    await c.var.user.setReceiptDays(receiptDays);
+    return c.json({ ok: true });
+  })
+  .get("/storage", async (c) => c.json(await c.var.user.storageUse()))
 
   .get("/trips", async (c) => c.json(await c.var.user.listTrips()))
   .post("/trips", async (c) => {

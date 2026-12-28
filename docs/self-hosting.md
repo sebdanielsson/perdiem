@@ -20,6 +20,8 @@ docker run -d --name perdiem --restart unless-stopped \
 
 Put a reverse proxy with HTTPS in front of port 8787. perdiem sets its cookies as secure when `APP_URL` starts with `https:`. Let the proxy accept request bodies of at least 15 MB, the largest receipt: nginx stops at 1 MB unless you set `client_max_body_size 16m`. Leave paths under `/cal/` out of the proxy's access log: a calendar link is a password, and the path contains it.
 
+[Receipt limits](deploy.md#limit-how-long-receipts-are-kept) are set when you build the image: `docker build --build-arg PERDIEM_RECEIPT_DAYS_MAX=730 -t perdiem .`
+
 ## Back up
 
 Everything is in the `perdiem-data` volume: the databases and the receipts. Stop the container before you copy it, so that the files belong together.

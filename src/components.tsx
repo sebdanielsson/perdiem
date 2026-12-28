@@ -18,7 +18,7 @@ import { Field, FieldLabel } from "./components/ui/field.tsx";
 import { Input } from "./components/ui/input.tsx";
 import { NativeSelect, NativeSelectOption } from "./components/ui/native-select.tsx";
 import { navigate } from "./hooks.ts";
-import { reportDeadline, today } from "./labels.ts";
+import { receiptNotice, reportDeadline, today, type Deadline } from "./labels.ts";
 import { useProfile } from "./profile.ts";
 
 export function Link({ href, onClick, ...props }: ComponentProps<"a"> & { href: string }) {
@@ -135,10 +135,17 @@ export function StatusBadge({ trip }: { trip: Pick<Trip, "status" | "startDate">
 }
 
 export function DeadlineText({ trip }: { trip: Trip }) {
-  const deadline = reportDeadline(trip, useProfile().profile);
-  return deadline ? (
-    <p className={deadline.urgent ? "text-destructive font-medium" : "text-muted-foreground"}>
-      {deadline.text}
+  return <Notice notice={reportDeadline(trip, useProfile().profile)} />;
+}
+
+export function ReceiptText({ trip, hasReceipts }: { trip: Trip; hasReceipts: boolean }) {
+  return <Notice notice={receiptNotice(trip, hasReceipts, useProfile().profile)} />;
+}
+
+function Notice({ notice }: { notice: Deadline | null }) {
+  return notice ? (
+    <p className={notice.urgent ? "text-destructive font-medium" : "text-muted-foreground"}>
+      {notice.text}
     </p>
   ) : null;
 }
