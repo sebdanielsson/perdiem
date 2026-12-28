@@ -6,6 +6,8 @@ export default defineConfig(({ mode }) => ({
     name: "perdiem",
     entrypoint,
     compatibilityDate: "2026-12-01",
+    // Set when deploying, so that each installation keeps its own address out of the repository.
+    domains: process.env.PERDIEM_DOMAIN ? [process.env.PERDIEM_DOMAIN] : [],
     assets: {
       notFoundHandling: "single-page-application",
       runWorkerFirst: ["/api/*", "/auth/*", "/cal/*"],
