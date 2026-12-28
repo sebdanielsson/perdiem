@@ -71,6 +71,8 @@ describe("sign-in", () => {
       name: "Ada",
       firstName: "Ada",
       hasPicture: false,
+      receiptDays: null,
+      maxReceiptDays: null,
       reportDays: null,
       reportFrom: "start",
     });

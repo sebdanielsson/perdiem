@@ -1,6 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
+import { addDays } from "../shared/dates.ts";
 import {
   MAX_USER_BYTES,
+  RECEIPT_WARNING_DAYS,
+  receiptLimit,
   type Expense,
   type ExpenseInput,
   type FeedMode,
@@ -8,9 +11,11 @@ import {
   type Identity,
   type Profile,
   type Receipt,
+  type ReceiptCleanup,
   type ReceiptType,
   type Settings,
   type Status,
+  type StorageUse,
   type Total,
   type Trip,
   type TripDetail,
@@ -82,11 +87,17 @@ const MIGRATIONS = [
   ALTER TABLE profile ADD COLUMN picture BLOB;
   ALTER TABLE profile ADD COLUMN picture_type TEXT;
   `,
+  `
+  ALTER TABLE profile ADD COLUMN receipt_days INTEGER;
+  ALTER TABLE trips ADD COLUMN receipts_kept_until TEXT;
+  ALTER TABLE trips ADD COLUMN receipts_deleted_on TEXT;
+  `,
 ];
 
 const TRIP = `id, title, purpose, destination, lodging, notes, start_date AS startDate,
   end_date AS endDate, start_time AS startTime, end_time AS endTime, time_zone AS timeZone,
-  status, revision, updated_at AS updatedAt`;
+  status, revision, updated_at AS updatedAt, receipts_kept_until AS receiptsKeptUntil,
+  receipts_deleted_on AS receiptsDeletedOn`;
 const EXPENSE = `id, date, category, description, amount, vat, currency, paid_by AS paidBy`;
 const RECEIPT = `id, expense_id AS expenseId, filename, content_type AS contentType, size`;
 
@@ -137,13 +148,16 @@ export class UserStore extends DurableObject<Env> {
     expiresAt: number,
   ): Promise<void> {
     this.sql.exec(
-      `INSERT INTO profile (id, name, first_name, picture, picture_type) VALUES (1, ?, ?, ?, ?)
+      // The default is only for new users: it must not start deleting what others already have.
+      `INSERT INTO profile (id, name, first_name, picture, picture_type, receipt_days)
+       VALUES (1, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET name = excluded.name, first_name = excluded.first_name,
          picture = excluded.picture, picture_type = excluded.picture_type`,
       identity.name,
       identity.firstName,
       picture?.data ?? null,
       picture?.contentType ?? null,
+      days(this.env.RECEIPT_DAYS_DEFAULT),
     );
     this.sql.exec("INSERT INTO sessions VALUES (?, ?)", tokenHash, expiresAt);
     await this.scheduleCleanup(CLEANUP_INTERVAL);
@@ -151,17 +165,22 @@ export class UserStore extends DurableObject<Env> {
 
   session(tokenHash: string): Profile | null {
     const [profile] = this.sql.exec<
-      Omit<Profile, "hasPicture"> & { hasPicture: number } & Record<string, SqlStorageValue>
+      Omit<Profile, "hasPicture" | "maxReceiptDays"> & { hasPicture: number } & Record<
+          string,
+          SqlStorageValue
+        >
     >(
       // Users from before the first name was stored have none until they sign in again.
       `SELECT name, COALESCE(first_name, name) AS firstName, picture IS NOT NULL AS hasPicture,
-         report_days AS reportDays, report_from AS reportFrom
+         report_days AS reportDays, report_from AS reportFrom, receipt_days AS receiptDays
        FROM profile
        WHERE EXISTS (SELECT 1 FROM sessions WHERE token_hash = ? AND expires_at > ?)`,
       tokenHash,
       Date.now(),
     );
-    return profile ? { ...profile, hasPicture: profile.hasPicture === 1 } : null;
+    if (!profile) return null;
+    const maxReceiptDays = days(this.env.RECEIPT_DAYS_MAX);
+    return { ...profile, hasPicture: profile.hasPicture === 1, maxReceiptDays };
   }
 
   picture(): Picture | null {
@@ -177,6 +196,11 @@ export class UserStore extends DurableObject<Env> {
 
   updateSettings({ reportDays, reportFrom }: Settings): void {
     this.sql.exec("UPDATE profile SET report_days = ?, report_from = ?", reportDays, reportFrom);
+  }
+
+  setReceiptDays(receiptDays: number | null): void {
+    this.sql.exec("UPDATE profile SET receipt_days = ?", receiptDays);
+    this.planReceiptCleanup();
   }
 
   // Trips
@@ -242,7 +266,7 @@ export class UserStore extends DurableObject<Env> {
   }
 
   updateTrip(id: string, input: TripInput): boolean {
-    return (
+    const updated =
       this.sql
         .exec(
           `UPDATE trips SET title = ?, purpose = ?, destination = ?, lodging = ?, notes = ?,
@@ -252,12 +276,13 @@ export class UserStore extends DurableObject<Env> {
           ...tripValues(input),
           id,
         )
-        .toArray().length > 0
-    );
+        .toArray().length > 0;
+    this.planReceiptCleanup();
+    return updated;
   }
 
   setStatus(id: string, status: Status): boolean {
-    return (
+    const updated =
       this.sql
         .exec(
           `UPDATE trips SET status = ?, updated_at = ?, revision = revision + 1
@@ -266,8 +291,9 @@ export class UserStore extends DurableObject<Env> {
           Date.now(),
           id,
         )
-        .toArray().length > 0
-    );
+        .toArray().length > 0;
+    this.planReceiptCleanup();
+    return updated;
   }
 
   async deleteTrip(id: string): Promise<boolean> {
@@ -327,10 +353,8 @@ export class UserStore extends DurableObject<Env> {
         : this.rows("SELECT 1 FROM expenses WHERE id = ? AND trip_id = ?", expenseId, tripId)
             .length > 0;
     if (!known) return { ok: false, reason: "not_found" };
-    const { used } = this.sql
-      .exec<{ used: number }>("SELECT COALESCE(SUM(size), 0) AS used FROM receipts")
-      .one();
-    if (used + receipt.size > MAX_USER_BYTES) return { ok: false, reason: "quota" };
+    const { used, limit } = this.storageUse();
+    if (used + receipt.size > limit) return { ok: false, reason: "quota" };
     const id = crypto.randomUUID();
     this.sql.exec(
       `INSERT INTO receipts (id, trip_id, expense_id, filename, content_type, size, uploaded,
@@ -343,8 +367,18 @@ export class UserStore extends DurableObject<Env> {
       receipt.size,
       Date.now(),
     );
+    // Gives the new receipt the full warning too.
+    this.sql.exec("UPDATE trips SET receipts_kept_until = NULL WHERE id = ?", tripId);
+    this.planReceiptCleanup();
     await this.scheduleCleanup(UPLOAD_LIMIT);
     return { ok: true, id, key: this.key(id) };
+  }
+
+  storageUse(): StorageUse {
+    const { used } = this.sql
+      .exec<{ used: number }>("SELECT COALESCE(SUM(size), 0) AS used FROM receipts")
+      .one();
+    return { used, limit: MAX_USER_BYTES };
   }
 
   /** False if the receipt was deleted during the upload, which also deletes the file. */
@@ -377,6 +411,7 @@ export class UserStore extends DurableObject<Env> {
     this.ctx.storage.transactionSync(() => {
       this.doom("id", id);
       this.sql.exec("DELETE FROM receipts WHERE id = ?", id);
+      this.planReceiptCleanup();
     });
     await this.deleteDoomedFiles();
     return true;
@@ -433,6 +468,8 @@ export class UserStore extends DurableObject<Env> {
         now - UPLOAD_LIMIT,
       );
       this.sql.exec(`DELETE FROM receipts WHERE ${stale}`, now - UPLOAD_LIMIT);
+      this.planReceiptCleanup();
+      this.deleteOldReceipts();
     });
     await this.deleteDoomedFiles();
     const uploading =
@@ -440,8 +477,64 @@ export class UserStore extends DurableObject<Env> {
         "SELECT 1 FROM receipts WHERE uploaded = 0 UNION ALL SELECT 1 FROM doomed_files LIMIT 1",
       ).length > 0;
     if (uploading) await this.scheduleCleanup(UPLOAD_LIMIT);
-    else if (this.rows("SELECT 1 FROM sessions LIMIT 1").length > 0) {
+    // Also for users who no longer sign in, whose receipts still have to go in time.
+    else if (
+      this.rows("SELECT 1 FROM sessions UNION ALL SELECT 1 FROM receipts LIMIT 1").length > 0
+    ) {
       await this.scheduleCleanup(CLEANUP_INTERVAL);
+    }
+  }
+
+  /**
+   * Decides when the receipts of each trip are deleted. A trip can pass the limit all at once, by
+   * being paid out late or when the limit changes, so the date is what guarantees the warning.
+   */
+  private planReceiptCleanup(): void {
+    const [profile] = this.rows<{ receiptDays: number | null }>(
+      "SELECT receipt_days AS receiptDays FROM profile",
+    );
+    const cleanup: ReceiptCleanup = {
+      receiptDays: profile?.receiptDays ?? null,
+      maxReceiptDays: days(this.env.RECEIPT_DAYS_MAX),
+    };
+    const limit = receiptLimit(cleanup);
+    if (limit === null) {
+      this.sql.exec(
+        "UPDATE trips SET receipts_kept_until = NULL WHERE receipts_kept_until IS NOT NULL",
+      );
+      return;
+    }
+    // Only writes what changes: the free plan counts written rows.
+    this.sql.exec(
+      `WITH plan AS (
+         SELECT id, CASE
+           WHEN status = 'paid_out' AND date(end_date, ?1) <= ?2
+             AND EXISTS (SELECT 1 FROM receipts WHERE trip_id = trips.id)
+           THEN MAX(date(end_date, ?1), COALESCE(receipts_kept_until, ?2))
+         END AS kept_until FROM trips
+       )
+       UPDATE trips SET receipts_kept_until = plan.kept_until FROM plan
+       WHERE plan.id = trips.id AND plan.kept_until IS NOT trips.receipts_kept_until`,
+      `+${limit} days`,
+      addDays(utcToday(), RECEIPT_WARNING_DAYS),
+    );
+  }
+
+  /** Waits until the date has passed: as it begins, the warning can still be hours short. */
+  private deleteOldReceipts(): void {
+    const today = utcToday();
+    const due = this.rows<{ id: string }>(
+      "SELECT id FROM trips WHERE receipts_kept_until < ?",
+      today,
+    );
+    for (const { id } of due) {
+      this.doom("trip_id", id);
+      this.sql.exec("DELETE FROM receipts WHERE trip_id = ?", id);
+      this.sql.exec(
+        "UPDATE trips SET receipts_kept_until = NULL, receipts_deleted_on = ? WHERE id = ?",
+        today,
+        id,
+      );
     }
   }
 
@@ -496,6 +589,11 @@ export class UserStore extends DurableObject<Env> {
     return this.sql.exec(query, ...values).toArray() as T[];
   }
 }
+
+const utcToday = () => new Date().toISOString().slice(0, 10);
+
+/** Reads a number of days from the configuration, where empty means none. */
+const days = (setting: string): number | null => (setting ? Number(setting) : null);
 
 function tripValues(trip: TripInput): SqlStorageValue[] {
   return [

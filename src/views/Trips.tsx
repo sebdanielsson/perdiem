@@ -1,6 +1,6 @@
 import type { TripSummary } from "../../shared/model.ts";
 import { api } from "../api.ts";
-import { DeadlineText, ErrorText, Link, StatusBadge } from "../components.tsx";
+import { DeadlineText, ErrorText, Link, ReceiptText, StatusBadge } from "../components.tsx";
 import { Button } from "../components/ui/button.tsx";
 import {
   Card,
@@ -76,6 +76,7 @@ function TripCard({ trip }: { trip: TripSummary }) {
         </CardHeader>
         <CardContent className="empty:hidden">
           <DeadlineText trip={trip} />
+          <ReceiptText trip={trip} hasReceipts={trip.receiptCount > 0} />
         </CardContent>
         <CardFooter className="justify-between gap-3 border-t tabular-nums">
           <span>{sumByCurrency(trip.totals) || "No expenses"}</span>

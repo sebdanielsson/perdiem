@@ -5,6 +5,7 @@ import {
   FEED_MODES,
   FIRST_DATE,
   LAST_DATE,
+  MAX_DAYS,
   PAYERS,
   REPORT_FROM,
   STATUSES,
@@ -72,6 +73,10 @@ export const expenseInput = z
 export const feedInput = z.object({ mode: z.enum(FEED_MODES) });
 export const statusInput = z.object({ status: z.enum(STATUSES) });
 export const settingsInput = z.object({
-  reportDays: z.int().min(1).max(3650).nullable(),
+  reportDays: z.int().min(1).max(MAX_DAYS).nullable(),
   reportFrom: z.enum(REPORT_FROM),
+});
+
+export const receiptCleanupInput = z.object({
+  receiptDays: z.int().min(1).max(MAX_DAYS).nullable(),
 });

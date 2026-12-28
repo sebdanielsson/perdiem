@@ -3,7 +3,7 @@ import { CURRENCY_CODES } from "../shared/currencies.ts";
 import { decimalAmount, formatAmount, parseAmount } from "../shared/model.ts";
 import { addDays } from "../shared/dates.ts";
 import { csvRow, summary } from "../src/export.ts";
-import { reportDeadline } from "../src/labels.ts";
+import { formatBytes, receiptNotice, reportDeadline } from "../src/labels.ts";
 import { cleanFilename, contentDisposition, detectType } from "../worker/receipts.ts";
 import { trip as conference } from "./helpers.ts";
 
@@ -97,6 +97,8 @@ it("escapes everything in the exported summary", () => {
       status: "reported",
       revision: 0,
       updatedAt: 0,
+      receiptsKeptUntil: null,
+      receiptsDeletedOn: null,
       expenses: [],
       receipts: [],
     },
@@ -105,4 +107,37 @@ it("escapes everything in the exported summary", () => {
   expect(page).not.toContain("<img");
   // The page title, the heading, the notes and the table cell.
   expect(page.match(/&#60;img src=x onerror=&#34;/g)).toHaveLength(4);
+});
+
+describe("the notice about receipts", () => {
+  const paid = {
+    endDate: "2026-01-10",
+    status: "paid_out",
+    receiptsKeptUntil: null,
+    receiptsDeletedOn: null,
+  } as const;
+  const none = { receiptDays: null, maxReceiptDays: null };
+  const year = { receiptDays: null, maxReceiptDays: 365 };
+
+  it("tells when receipts will be deleted, or were", () => {
+    const planned = receiptNotice({ ...paid, receiptsKeptUntil: "2027-02-01" }, true, year);
+    expect(planned).toMatchObject({ urgent: true });
+    expect(planned?.text).toContain("2027");
+    const gone = { ...paid, receiptsDeletedOn: "2027-02-01" };
+    expect(receiptNotice(gone, false, none)?.text).toMatch(/^Receipts were deleted on /);
+    expect(receiptNotice(gone, true, none)).toBeNull();
+  });
+
+  it("tells when only the status keeps them", () => {
+    const reported = { ...paid, status: "reported" } as const;
+    expect(receiptNotice(reported, true, year, "2027-01-10")?.text).toContain("365 days");
+    expect(receiptNotice(reported, true, year, "2027-01-09")).toBeNull();
+    expect(receiptNotice(reported, false, year, "2027-01-10")).toBeNull();
+    expect(receiptNotice(reported, true, none, "2027-01-10")).toBeNull();
+  });
+});
+
+it("writes sizes in the nearest unit", () => {
+  expect(formatBytes(0)).toMatch(/^0/);
+  expect(formatBytes(1024 ** 3)).toMatch(/^1\D/);
 });

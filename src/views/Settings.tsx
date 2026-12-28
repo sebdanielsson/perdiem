@@ -1,5 +1,10 @@
 import { useState, type SubmitEvent } from "react";
-import type { FeedMode, FeedStatus } from "../../shared/model.ts";
+import {
+  MAX_DAYS,
+  RECEIPT_WARNING_DAYS,
+  type FeedMode,
+  type FeedStatus,
+} from "../../shared/model.ts";
 import { api } from "../api.ts";
 import { ConfirmButton, ErrorText, InputField, SelectField } from "../components.tsx";
 import { Alert, AlertDescription, AlertTitle } from "../components/ui/alert.tsx";
@@ -14,7 +19,7 @@ import {
 } from "../components/ui/card.tsx";
 import { FieldGroup } from "../components/ui/field.tsx";
 import { useAction, useFocusOnChange, useLoad, useTitle } from "../hooks.ts";
-import { REPORT_FROM_LABELS } from "../labels.ts";
+import { formatBytes, REPORT_FROM_LABELS } from "../labels.ts";
 import { useProfile } from "../profile.ts";
 
 const MODES: Record<FeedMode, string> = {
@@ -29,6 +34,7 @@ export function Settings() {
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
       <ReportLimit />
+      <ReceiptLimit />
       <ErrorText>{error?.message}</ErrorText>
       {feed && <CalendarFeed feed={feed} reload={reload} replace={replace} />}
     </div>
@@ -67,7 +73,7 @@ function ReportLimit() {
               type="number"
               inputMode="numeric"
               min={1}
-              max={3650}
+              max={MAX_DAYS}
               value={days}
               onChange={(event) => setDays(event.target.value)}
             />
@@ -77,6 +83,69 @@ function ReportLimit() {
               options={REPORT_FROM_LABELS}
               onChange={setFrom}
             />
+            <ErrorText>{error}</ErrorText>
+          </FieldGroup>
+        </CardContent>
+        <CardFooter>
+          <Button type="submit" size="lg" disabled={busy || saved} focusableWhenDisabled>
+            {saved ? "Saved" : "Save"}
+          </Button>
+        </CardFooter>
+      </Card>
+    </form>
+  );
+}
+
+function ReceiptLimit() {
+  const { profile, reload } = useProfile();
+  const { data: storage } = useLoad(api.storage);
+  const max = profile.maxReceiptDays;
+  // The administrator can have lowered the limit since the user chose.
+  const current =
+    profile.receiptDays === null ? null : Math.min(profile.receiptDays, max ?? MAX_DAYS);
+  const [days, setDays] = useState(String(current ?? ""));
+  const { busy, error, run } = useAction();
+  const receiptDays = days ? Number(days) : null;
+  const saved = receiptDays === current;
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (saved) return;
+    run(async () => api.setReceiptDays(receiptDays).then(reload));
+  };
+  return (
+    <form onSubmit={submit}>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Receipt cleanup</h2>
+          </CardTitle>
+          <CardDescription>
+            Deletes the receipts of paid-out trips. The trip and its expenses stay, and the trip
+            shows the date at least {RECEIPT_WARNING_DAYS} days ahead. Check how long you have to
+            keep receipts first.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <FieldGroup>
+            <InputField
+              label="Days after the trip"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={max ?? MAX_DAYS}
+              value={days}
+              onChange={(event) => setDays(event.target.value)}
+            />
+            <p className="text-muted-foreground">
+              {max === null
+                ? "Leave empty to keep receipts."
+                : `Your administrator allows at most ${max} days, which also applies if you leave this empty.`}
+            </p>
+            {storage && (
+              <p className="text-muted-foreground">
+                Your receipts use {formatBytes(storage.used)} of {formatBytes(storage.limit)}.
+              </p>
+            )}
             <ErrorText>{error}</ErrorText>
           </FieldGroup>
         </CardContent>

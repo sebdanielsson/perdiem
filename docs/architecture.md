@@ -22,6 +22,8 @@ At each sign-in, perdiem stores the user's name, first name and picture from the
 
 The Worker checks a file's first bytes, not its name, and accepts JPEG, PNG, WebP, HEIC and PDF. It stores the bytes unchanged and serves them only to their owner. When you delete a receipt, the Durable Object keeps it in a queue until R2 confirms that the file is gone.
 
+With a limit on how long receipts are kept, a daily job in the Durable Object deletes the receipts of paid-out trips. It first stores the date on the trip, at least 30 days ahead, so that marking an old trip as paid out or shortening the limit never deletes anything at once. The job keeps running for users who no longer sign in, as long as they have receipts.
+
 ## Calendar feed
 
 The feed is off until you turn it on. Calendar apps cannot sign in, so the link itself is the password: 256 random bits, of which perdiem stores only a hash. You see the link once, and a new link replaces the old one.

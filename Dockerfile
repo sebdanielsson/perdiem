@@ -8,6 +8,7 @@ RUN npm install --global pnpm@$PNPM_VERSION
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
+ARG PERDIEM_RECEIPT_DAYS_DEFAULT= PERDIEM_RECEIPT_DAYS_MAX=
 RUN pnpm build
 
 FROM docker.io/cloudflare/workerd:1.20261223.1
