@@ -1,4 +1,4 @@
-import { Trash2Icon } from "lucide-react";
+import { ArrowLeftIcon, Trash2Icon } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import {
   formatAmount,
@@ -89,8 +89,9 @@ function Overview({ trip, onEdit }: { trip: TripDetail; onEdit: () => void }) {
   ].filter(([, value]) => value);
   return (
     <section>
-      <Link href="/" className="text-muted-foreground text-sm">
-        ← All trips
+      <Link href="/" className="text-muted-foreground inline-flex items-center gap-1 text-sm">
+        <ArrowLeftIcon className="size-4" />
+        All trips
       </Link>
       <div className="mt-3 flex items-start justify-between gap-3">
         <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-words">{trip.title}</h1>
