@@ -7,6 +7,7 @@ import {
   cookieOf,
   mockProvider,
   ORIGIN,
+  PNG,
   request,
   signIn,
   startLogin,
@@ -68,6 +69,8 @@ describe("sign-in", () => {
     const me = await request("/api/me", { headers: { Cookie: cookieOf(response, "session") } });
     expect(await me.json()).toEqual({
       name: "Ada",
+      firstName: "Ada",
+      hasPicture: false,
       reportDays: null,
       reportFrom: "start",
     });
@@ -106,6 +109,44 @@ describe("sign-in", () => {
   it("has no test sign-in unless the app runs on localhost", async () => {
     const response = await request("/auth/dev", { method: "POST", headers: { Origin: ORIGIN } });
     expect(response.status).toBe(404);
+  });
+});
+
+describe("profile", () => {
+  const picture = "https://id.example.com/me.png";
+
+  it("has the first name and a copy of the picture", async () => {
+    const user = await signIn("ada", { name: "Ada Lovelace", given_name: "Ada", picture });
+    expect(await (await user.get("/api/me")).json()).toMatchObject({
+      name: "Ada Lovelace",
+      firstName: "Ada",
+      hasPicture: true,
+    });
+    const response = await user.get("/api/picture");
+    expect(response.headers.get("Content-Type")).toBe("image/png");
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG);
+    expect((await request("/api/picture")).status).toBe(401);
+  });
+
+  it("loses the picture when the provider has none any more", async () => {
+    await signIn("former", { picture });
+    const user = await signIn("former");
+    expect(await (await user.get("/api/me")).json()).toMatchObject({ hasPicture: false });
+    expect((await user.get("/api/picture")).status).toBe(404);
+  });
+
+  it.each([
+    ["not an image", picture, "<svg onload='alert(1)'/>"],
+    ["too large", picture, new Blob([PNG, new Uint8Array(1_000_000)])],
+    ["unreachable", "https://id.example.com/gone.png", PNG],
+    ["on an unencrypted address", "http://other.example/me.png", PNG],
+    ["not an address", "me.png", PNG],
+    ["not a string", 1, PNG],
+  ])("still signs in when the picture is %s", async (_, address, content) => {
+    const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const user = await signIn("plain", { picture: address }, content);
+    expect(await (await user.get("/api/me")).json()).toMatchObject({ hasPicture: false });
+    warnings.mockRestore();
   });
 });
 

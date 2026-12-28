@@ -1,3 +1,4 @@
+import { Trash2Icon } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import {
   formatAmount,
@@ -6,10 +7,16 @@ import {
   type Expense,
   type ExpenseInput,
   type Receipt,
+  type Status,
   type TripDetail,
 } from "../../shared/model.ts";
 import { api } from "../api.ts";
-import { DeadlineText, ErrorText, Link } from "../components.tsx";
+import { ConfirmButton, DeadlineText, ErrorText, Link } from "../components.tsx";
+import { Button } from "../components/ui/button.tsx";
+import { FieldLegend, FieldSet } from "../components/ui/field.tsx";
+import { Item, ItemActions, ItemContent, ItemTitle } from "../components/ui/item.tsx";
+import { Separator } from "../components/ui/separator.tsx";
+import { ToggleGroup, ToggleGroupItem } from "../components/ui/toggle-group.tsx";
 import { exportTrip } from "../export.ts";
 import { navigate, useAction, useFocusOnChange, useLoad, useTitle } from "../hooks.ts";
 import {
@@ -82,24 +89,24 @@ function Overview({ trip, onEdit }: { trip: TripDetail; onEdit: () => void }) {
   ].filter(([, value]) => value);
   return (
     <section>
-      <Link href="/" className="text-muted text-sm">
+      <Link href="/" className="text-muted-foreground text-sm">
         ← All trips
       </Link>
       <div className="mt-3 flex items-start justify-between gap-3">
         <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-words">{trip.title}</h1>
-        <button type="button" className="button shrink-0" onClick={onEdit}>
+        <Button variant="outline" size="lg" onClick={onEdit}>
           Edit
-        </button>
+        </Button>
       </div>
-      <p className="text-muted mt-1">
+      <p className="text-muted-foreground mt-1">
         {[formatDates(trip), trip.destination].filter(Boolean).join(" · ")}
       </p>
-      {times && <p className="text-muted text-sm">{times}</p>}
+      {times && <p className="text-muted-foreground text-sm">{times}</p>}
       {facts.length > 0 && (
         <dl className="mt-4 space-y-3">
           {facts.map(([name, value]) => (
             <div key={name}>
-              <dt className="text-muted text-sm">{name}</dt>
+              <dt className="text-muted-foreground text-sm">{name}</dt>
               <dd className="break-words whitespace-pre-line">{value}</dd>
             </div>
           ))}
@@ -117,29 +124,36 @@ interface SectionProps {
 function Reporting({ trip, reload }: SectionProps) {
   const { busy, error, run } = useAction();
   return (
-    // Disabling it while saving would drop keyboard focus. `run` ignores changes meanwhile.
-    <fieldset aria-busy={busy}>
-      <legend className="text-lg font-semibold">Expense report</legend>
-      <div className="border-line bg-card mt-2 grid grid-cols-3 overflow-hidden rounded-md border">
+    <FieldSet aria-busy={busy}>
+      <FieldLegend>
+        <h2>Expense report</h2>
+      </FieldLegend>
+      {/* Not disabled while saving: that would drop keyboard focus. `run` ignores changes then. */}
+      <ToggleGroup
+        aria-label="Expense report"
+        variant="outline"
+        size="lg"
+        spacing={0}
+        className="w-full"
+        deselectable={false}
+        value={[trip.status]}
+        onValueChange={([status]) => {
+          if (status) run(async () => api.setStatus(trip.id, status as Status).then(reload));
+        }}
+      >
         {STATUSES.map((status) => (
-          <label
+          <ToggleGroupItem
             key={status}
-            className="has-checked:bg-accent has-checked:text-on-accent flex min-h-11 cursor-pointer items-center justify-center text-sm font-medium has-focus-visible:outline-2 has-focus-visible:-outline-offset-4 has-focus-visible:outline-current"
+            value={status}
+            className="aria-pressed:bg-primary aria-pressed:text-primary-foreground flex-1"
           >
-            <input
-              type="radio"
-              name="status"
-              className="sr-only"
-              checked={trip.status === status}
-              onChange={() => run(async () => api.setStatus(trip.id, status).then(reload))}
-            />
             {STATUS_LABELS[status]}
-          </label>
+          </ToggleGroupItem>
         ))}
-      </div>
+      </ToggleGroup>
       <DeadlineText trip={trip} />
       <ErrorText>{error}</ErrorText>
-    </fieldset>
+    </FieldSet>
   );
 }
 
@@ -187,25 +201,20 @@ function Expenses({ trip, reload }: SectionProps) {
     <section ref={section} tabIndex={-1} className="outline-none">
       <div className="mb-3 flex items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">Expenses</h2>
-          <p className="text-muted text-sm tabular-nums">
+          <h2 className="font-medium">Expenses</h2>
+          <p className="text-muted-foreground text-sm tabular-nums">
             {sumByCurrency(trip.expenses) || "Nothing yet"}
           </p>
         </div>
         {open !== "new" && (
-          <button
-            type="button"
-            className="button button-primary"
-            disabled={open !== null}
-            onClick={() => setOpen("new")}
-          >
+          <Button size="lg" disabled={open !== null} onClick={() => setOpen("new")}>
             Add expense
-          </button>
+          </Button>
         )}
       </div>
       <ErrorText>{error}</ErrorText>
       {open === "new" && form(null)}
-      <ul className="divide-line divide-y">
+      <ul className="divide-y">
         {trip.expenses.map((expense) =>
           open !== null && open !== "new" && open.id === expense.id ? (
             <li key={expense.id} className="py-3">
@@ -219,7 +228,7 @@ function Expenses({ trip, reload }: SectionProps) {
                   {formatAmount(expense.amount, expense.currency)}
                 </p>
               </div>
-              <p className="text-muted text-sm">
+              <p className="text-muted-foreground text-sm">
                 {expense.date} · {CATEGORY_LABELS[expense.category]} ·{" "}
                 {PAYER_LABELS[expense.paidBy]}
               </p>
@@ -229,37 +238,33 @@ function Expenses({ trip, reload }: SectionProps) {
                 reload={reload}
                 onDeleted={focusSection}
               />
-              <div className="mt-1 flex gap-4 text-sm">
-                <button
-                  type="button"
-                  className="text-accent min-h-11 cursor-pointer disabled:cursor-default disabled:opacity-60"
+              <div className="mt-2 flex gap-2">
+                <Button
+                  variant="outline"
                   aria-label={`Edit ${nameOf(expense)}`}
                   disabled={open !== null}
                   onClick={() => setOpen(expense)}
                 >
                   Edit
-                </button>
-                <button
-                  type="button"
-                  className="text-danger min-h-11 cursor-pointer aria-disabled:cursor-default aria-disabled:opacity-60"
+                </Button>
+                <ConfirmButton
+                  variant="destructive"
                   aria-label={`Delete ${nameOf(expense)}`}
-                  aria-disabled={busy}
-                  onClick={() => {
-                    if (
-                      busy ||
-                      !window.confirm("Delete this expense? Its receipts stay on the trip.")
-                    ) {
-                      return;
-                    }
+                  disabled={busy}
+                  focusableWhenDisabled
+                  title="Delete this expense?"
+                  description="Its receipts stay on the trip."
+                  action="Delete expense"
+                  onConfirm={() =>
                     run(async () => {
                       await api.deleteExpense(trip.id, expense.id);
                       await reload();
                       focusSection();
-                    });
-                  }}
+                    })
+                  }
                 >
                   Delete
-                </button>
+                </ConfirmButton>
               </div>
             </li>
           ),
@@ -281,34 +286,42 @@ function ReceiptList({
     <>
       <ul className="mt-2 space-y-1">
         {receipts.map((receipt) => (
-          <li
-            key={receipt.id}
-            className="bg-tint flex items-center justify-between gap-2 rounded-md pl-3 text-sm"
-          >
-            <a
-              href={api.receiptUrl(trip.id, receipt.id)}
-              target="_blank"
-              rel="noreferrer"
-              className="flex min-h-11 min-w-0 items-center"
-            >
-              <span className="truncate">{receipt.filename}</span>
-            </a>
-            <button
-              type="button"
-              className="size-11 shrink-0 cursor-pointer aria-disabled:cursor-default aria-disabled:opacity-60"
-              aria-label={`Delete ${receipt.filename}`}
-              aria-disabled={busy}
-              onClick={() => {
-                if (busy || !window.confirm(`Delete ${receipt.filename}?`)) return;
-                run(async () => {
-                  await api.deleteReceipt(trip.id, receipt.id);
-                  await reload();
-                  onDeleted();
-                });
-              }}
-            >
-              ×
-            </button>
+          <li key={receipt.id}>
+            <Item variant="muted" size="xs">
+              <ItemContent className="min-w-0">
+                <ItemTitle>
+                  <a
+                    href={api.receiptUrl(trip.id, receipt.id)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="wrap-anywhere hover:underline"
+                  >
+                    {receipt.filename}
+                  </a>
+                </ItemTitle>
+              </ItemContent>
+              <ItemActions>
+                <ConfirmButton
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Delete ${receipt.filename}`}
+                  disabled={busy}
+                  focusableWhenDisabled
+                  title="Delete this receipt?"
+                  description={receipt.filename}
+                  action="Delete receipt"
+                  onConfirm={() =>
+                    run(async () => {
+                      await api.deleteReceipt(trip.id, receipt.id);
+                      await reload();
+                      onDeleted();
+                    })
+                  }
+                >
+                  <Trash2Icon />
+                </ConfirmButton>
+              </ItemActions>
+            </Item>
           </li>
         ))}
       </ul>
@@ -319,31 +332,33 @@ function ReceiptList({
 
 function LooseReceipts({ trip, reload }: SectionProps) {
   const section = useRef<HTMLElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const loose = trip.receipts.filter((receipt) => receipt.expenseId === null);
   return (
     <section ref={section} tabIndex={-1} className="outline-none">
-      <h2 className="text-lg font-semibold">Other receipts and tickets</h2>
-      <p className="text-muted text-sm">For files that do not belong to one expense.</p>
+      <h2 className="font-medium">Other receipts and tickets</h2>
+      <p className="text-muted-foreground text-sm">For files that do not belong to one expense.</p>
       <ReceiptList
         trip={trip}
         receipts={loose}
         reload={reload}
         onDeleted={() => section.current?.focus({ preventScroll: true })}
       />
-      <label className="button has-focus-visible:outline-accent mt-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2">
+      <Button variant="outline" size="lg" className="mt-3" onClick={() => picker.current?.click()}>
         Add files
-        <input
-          type="file"
-          multiple
-          className="sr-only"
-          accept="image/*,application/pdf"
-          onChange={(event) => {
-            const files = [...(event.target.files ?? [])];
-            event.target.value = "";
-            void uploadReceipts(trip.id, files, null);
-          }}
-        />
-      </label>
+      </Button>
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        hidden
+        accept="image/*,application/pdf"
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])];
+          event.target.value = "";
+          void uploadReceipts(trip.id, files, null);
+        }}
+      />
     </section>
   );
 }
@@ -352,49 +367,50 @@ function Actions({ trip }: { trip: TripDetail }) {
   const uploading = useUploads().active > 0;
   const { busy, error, run } = useAction();
   return (
-    <section className="border-line border-t pt-6">
+    <section className="space-y-4">
+      <Separator />
       <div className="flex flex-wrap gap-3">
-        <button
-          type="button"
-          className="button"
+        <Button
+          variant="outline"
+          size="lg"
           // The zip would lack the files that are still on their way.
-          aria-disabled={busy || uploading}
-          onClick={() => {
-            // What is on screen can be older than the last upload.
-            if (!uploading) run(async () => exportTrip(await api.trip(trip.id)));
-          }}
+          disabled={busy || uploading}
+          focusableWhenDisabled
+          // What is on screen can be older than the last upload.
+          onClick={() => run(async () => exportTrip(await api.trip(trip.id)))}
         >
           Export with receipts
-        </button>
-        <button
-          type="button"
-          className="button"
+        </Button>
+        <Button
+          variant="outline"
+          size="lg"
           // The browser would ask whether to leave the page and stop the uploads.
-          aria-disabled={busy || uploading}
-          onClick={() => {
-            if (uploading) return;
+          disabled={busy || uploading}
+          focusableWhenDisabled
+          onClick={() =>
             run(async () => {
               // An error at the address below would replace the app, so it has to come up here.
               await api.trip(trip.id);
               // Not fetched like the export: phones offer to add the event when they open it.
               window.location.assign(api.calendarUrl(trip.id));
-            });
-          }}
+            })
+          }
         >
           Add to calendar
-        </button>
-        <button
-          type="button"
-          className="button button-danger sm:ml-auto"
-          aria-disabled={busy}
-          onClick={() => {
-            if (busy || !window.confirm("Delete this trip with all its expenses and receipts?"))
-              return;
-            run(async () => api.deleteTrip(trip.id).then(() => navigate("/")));
-          }}
+        </Button>
+        <ConfirmButton
+          variant="destructive"
+          size="lg"
+          className="sm:ml-auto"
+          disabled={busy}
+          focusableWhenDisabled
+          title="Delete this trip?"
+          description="All its expenses and receipts are deleted too."
+          action="Delete all"
+          onConfirm={() => run(async () => api.deleteTrip(trip.id).then(() => navigate("/")))}
         >
           Delete trip
-        </button>
+        </ConfirmButton>
       </div>
       <ErrorText>{error}</ErrorText>
     </section>

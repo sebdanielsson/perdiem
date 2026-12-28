@@ -10,7 +10,10 @@ import {
   type ExpenseInput,
   type Payer,
 } from "../../shared/model.ts";
-import { ErrorText, Field, Select } from "../components.tsx";
+import { ErrorText, InputField, SelectField } from "../components.tsx";
+import { Button } from "../components/ui/button.tsx";
+import { Card, CardContent } from "../components/ui/card.tsx";
+import { FieldGroup } from "../components/ui/field.tsx";
 import { useAction } from "../hooks.ts";
 import { CATEGORY_LABELS, PAYER_LABELS } from "../labels.ts";
 
@@ -72,75 +75,82 @@ export function ExpenseForm({
       tabIndex={-1}
       aria-label={initial ? "Edit expense" : "New expense"}
       onSubmit={submit}
-      className="border-line bg-card space-y-4 rounded-lg border p-4 outline-none"
+      className="outline-none"
     >
-      <div className="grid grid-cols-2 gap-4">
-        <Field label="Amount">
-          <input
-            className="field tabular-nums"
-            required
-            inputMode="decimal"
-            autoComplete="off"
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-          />
-        </Field>
-        <Field label="Currency">
-          <Select value={currency} options={CURRENCIES} onChange={setCurrency} />
-        </Field>
-        <Field label="VAT (optional)">
-          <input
-            className="field tabular-nums"
-            inputMode="decimal"
-            autoComplete="off"
-            value={vat}
-            onChange={(event) => setVat(event.target.value)}
-          />
-        </Field>
-        <Field label="Date">
-          <input
-            className="field"
-            type="date"
-            required
-            min={FIRST_DATE}
-            max={LAST_DATE}
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-          />
-        </Field>
-        <Field label="Category">
-          <Select value={category} options={CATEGORY_LABELS} onChange={setCategory} />
-        </Field>
-        <Field label="Payment">
-          <Select value={paidBy} options={PAYER_LABELS} onChange={setPaidBy} />
-        </Field>
-      </div>
-      <Field label="Description">
-        <input
-          className="field"
-          maxLength={300}
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-        />
-      </Field>
-      <Field label="Add receipts">
-        <input
-          className="field"
-          type="file"
-          multiple
-          accept="image/*,application/pdf"
-          onChange={(event) => setFiles([...(event.target.files ?? [])])}
-        />
-      </Field>
-      <ErrorText>{error}</ErrorText>
-      <div className="flex gap-3">
-        <button type="submit" className="button button-primary" aria-disabled={busy}>
-          {busy ? "Saving…" : "Save expense"}
-        </button>
-        <button type="button" className="button" disabled={busy} onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
+      <Card>
+        <CardContent>
+          <FieldGroup>
+            <div className="grid grid-cols-2 gap-4">
+              <InputField
+                label="Amount"
+                className="tabular-nums"
+                required
+                inputMode="decimal"
+                autoComplete="off"
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+              />
+              <SelectField
+                label="Currency"
+                value={currency}
+                options={CURRENCIES}
+                onChange={setCurrency}
+              />
+              <InputField
+                label="VAT (optional)"
+                className="tabular-nums"
+                inputMode="decimal"
+                autoComplete="off"
+                value={vat}
+                onChange={(event) => setVat(event.target.value)}
+              />
+              <InputField
+                label="Date"
+                type="date"
+                required
+                min={FIRST_DATE}
+                max={LAST_DATE}
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+              />
+              <SelectField
+                label="Category"
+                value={category}
+                options={CATEGORY_LABELS}
+                onChange={setCategory}
+              />
+              <SelectField
+                label="Payment"
+                value={paidBy}
+                options={PAYER_LABELS}
+                onChange={setPaidBy}
+              />
+            </div>
+            <InputField
+              label="Description"
+              maxLength={300}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+            />
+            <InputField
+              label="Add receipts"
+              type="file"
+              multiple
+              accept="image/*,application/pdf"
+              onChange={(event) => setFiles([...(event.target.files ?? [])])}
+            />
+            <ErrorText>{error}</ErrorText>
+            <div className="flex gap-3">
+              <Button type="submit" size="lg" disabled={busy} focusableWhenDisabled>
+                {busy ? "Saving…" : "Save expense"}
+              </Button>
+              <Button variant="outline" size="lg" disabled={busy} onClick={onCancel}>
+                Cancel
+              </Button>
+            </div>
+          </FieldGroup>
+        </CardContent>
+      </Card>
     </form>
   );
 }

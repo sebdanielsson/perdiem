@@ -1,7 +1,8 @@
 import { defineConfig } from "oxlint";
 
 export default defineConfig({
-  ignorePatterns: ["dist/**", ".wrangler/**", ".cloudflare/**"],
+  // shadcn writes src/components/ui in its own style, and updates replace it.
+  ignorePatterns: ["dist/**", ".wrangler/**", ".cloudflare/**", "src/components/ui/**"],
   plugins: [
     "eslint",
     "typescript",
@@ -43,6 +44,8 @@ export default defineConfig({
     "import/no-unassigned-import": ["error", { allow: ["**/*.css"] }],
     // `Link` gets its content through props.
     "jsx-a11y/anchor-has-content": "off",
+    // `<Button render={<a href="…" />}>` puts the text in the link.
+    "jsx-a11y/control-has-associated-label": "off",
     // The build adds the JSX import.
     "react/react-in-jsx-scope": "off",
     // Loops that await do so on purpose: uploads and deletions go one at a time.

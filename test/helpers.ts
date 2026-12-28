@@ -41,7 +41,7 @@ export async function request(path: string, init?: RequestInit): Promise<Respons
 const encode = (value: object) => btoa(JSON.stringify(value)).replace(/=+$/, "");
 
 /** Answers as the identity provider would, for one sign-in. */
-export function mockProvider(claims: Record<string, unknown>) {
+export function mockProvider(claims: Record<string, unknown>, picture: BodyInit = PNG) {
   const tokenRequests: URLSearchParams[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const sent = new Request(input, init);
@@ -63,6 +63,7 @@ export function mockProvider(claims: Record<string, unknown>) {
         id_token: `${encode({ alg: "RS256" })}.${encode(token)}.c2ln`,
       });
     }
+    if (sent.url === `${ISSUER}/me.png`) return new Response(picture);
     throw new Error(`Unexpected request to ${sent.url}`);
   });
   return tokenRequests;
@@ -85,9 +86,13 @@ export async function startLogin(returnTo = "/") {
 export type Client = Awaited<ReturnType<typeof signIn>>;
 
 /** Signs in through the whole OpenID Connect flow and returns a client with the session. */
-export async function signIn(subject: string) {
-  const claims: Record<string, unknown> = { sub: subject, name: subject };
-  mockProvider(claims);
+export async function signIn(
+  subject: string,
+  extra: Record<string, unknown> = {},
+  picture?: BodyInit,
+) {
+  const claims: Record<string, unknown> = { sub: subject, name: subject, ...extra };
+  mockProvider(claims, picture);
   const { url, cookie } = await startLogin();
   claims.nonce = url.searchParams.get("nonce");
   const callback = await request(

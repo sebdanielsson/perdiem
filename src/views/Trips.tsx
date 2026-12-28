@@ -1,6 +1,17 @@
 import type { TripSummary } from "../../shared/model.ts";
 import { api } from "../api.ts";
 import { DeadlineText, ErrorText, Link, StatusBadge } from "../components.tsx";
+import { Button } from "../components/ui/button.tsx";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "../components/ui/card.tsx";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../components/ui/empty.tsx";
 import { useLoad, useTitle } from "../hooks.ts";
 import { formatDates, sumByCurrency } from "../labels.ts";
 import { useReloadAfterUpload } from "../uploads.ts";
@@ -18,20 +29,23 @@ export function Trips() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Trips</h1>
           {owed.length > 0 && (
-            <p className="text-muted mt-1 text-sm">
-              You are owed <strong className="text-ink">{sumByCurrency(owed)}</strong>
+            <p className="text-muted-foreground mt-1 text-sm">
+              You are owed <strong className="text-foreground">{sumByCurrency(owed)}</strong>
             </p>
           )}
         </div>
-        <Link href="/new" className="button button-primary shrink-0">
+        <Button size="lg" render={<Link href="/new" />}>
           New trip
-        </Link>
+        </Button>
       </div>
       <ErrorText>{error?.message}</ErrorText>
       {trips?.length === 0 && (
-        <p className="border-line text-muted rounded-lg border border-dashed p-8 text-center">
-          No trips yet. Add the next one, and its receipts as you go.
-        </p>
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyTitle>No trips yet</EmptyTitle>
+            <EmptyDescription>Add the next one, and its receipts as you go.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       )}
       <ul className="space-y-3">
         {trips?.map((trip) => (
@@ -47,22 +61,27 @@ export function Trips() {
 function TripCard({ trip }: { trip: TripSummary }) {
   const receipts = `${trip.receiptCount} ${trip.receiptCount === 1 ? "receipt" : "receipts"}`;
   return (
-    <Link
-      href={`/trips/${trip.id}`}
-      className="border-line bg-card hover:border-accent block rounded-lg border p-4"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="min-w-0 font-medium break-words">{trip.title}</h2>
-        <StatusBadge trip={trip} />
-      </div>
-      <p className="text-muted mt-1 text-sm">
-        {[formatDates(trip), trip.destination].filter(Boolean).join(" · ")}
-      </p>
-      <DeadlineText trip={trip} />
-      <p className="border-line mt-3 flex justify-between gap-3 border-t border-dashed pt-3 text-sm tabular-nums">
-        <span>{sumByCurrency(trip.totals) || "No expenses"}</span>
-        <span className="text-muted">{receipts}</span>
-      </p>
+    <Link href={`/trips/${trip.id}`} className="group block rounded-lg">
+      <Card size="sm" className="group-hover:ring-primary">
+        <CardHeader>
+          <CardTitle>
+            <h2 className="wrap-anywhere">{trip.title}</h2>
+          </CardTitle>
+          <CardDescription>
+            {[formatDates(trip), trip.destination].filter(Boolean).join(" · ")}
+          </CardDescription>
+          <CardAction>
+            <StatusBadge trip={trip} />
+          </CardAction>
+        </CardHeader>
+        <CardContent className="empty:hidden">
+          <DeadlineText trip={trip} />
+        </CardContent>
+        <CardFooter className="justify-between gap-3 border-t tabular-nums">
+          <span>{sumByCurrency(trip.totals) || "No expenses"}</span>
+          <span className="text-muted-foreground">{receipts}</span>
+        </CardFooter>
+      </Card>
     </Link>
   );
 }

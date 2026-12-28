@@ -39,6 +39,12 @@ const api = new Hono<AppEnv>()
   .get("/config", (c) => c.json({ devLogin: devLoginEnabled(c.env) }))
   .use(requireUser)
   .get("/me", (c) => c.json(c.var.profile))
+  .get("/picture", async (c) => {
+    const picture = await c.var.user.picture();
+    return picture
+      ? c.body(picture.data, 200, { "Content-Type": picture.contentType })
+      : missing(c);
+  })
   .put("/settings", async (c) => {
     await c.var.user.updateSettings(await body(c, settingsInput));
     return c.json({ ok: true });
