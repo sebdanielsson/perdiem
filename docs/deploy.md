@@ -55,7 +55,16 @@ Both count days from the end of the trip. Only receipts of paid-out trips are de
 
 ## Deploy on push
 
-[Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) can deploy from GitHub. Connect the repository to the Worker, and set the build command to `pnpm build` and the deploy command to `pnpm exec cf deploy --prebuilt`. If you use your own domain, add `PERDIEM_DOMAIN` as a build variable. Do the same with the receipt limits.
+[Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) can deploy every push to `main`. In the Cloudflare dashboard, open the Worker's build settings, connect the GitHub repository, and set:
+
+| Setting        | Value                            |
+| -------------- | -------------------------------- |
+| Branch         | `main`                           |
+| Build command  | `pnpm build`                     |
+| Deploy command | `pnpm exec cf deploy --prebuilt` |
+| Preview builds | Off                              |
+
+Add `PERDIEM_DOMAIN`, and the receipt limits if you use them, as build variables. The Worker keeps its secrets, so deploy once by hand first. The Node.js and pnpm versions come from `.node-version` and `package.json`.
 
 ## Free plan
 
